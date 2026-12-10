@@ -93,7 +93,12 @@ def collect_files(target_root: Path, recursive: bool,
             d for d in dirnames if d not in skip and not d.startswith(".")
         ]
         for name in sorted(filenames):
-            files.append(Path(dirpath) / name)
+            path = Path(dirpath) / name
+            # Regular files only, matching non-recursive mode: a
+            # broken symlink or a fifo is not something to sort,
+            # and moving one would be a surprise.
+            if path.is_file():
+                files.append(path)
     return sorted(files)
 
 
