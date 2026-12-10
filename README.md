@@ -122,6 +122,10 @@ Separating "decide what should happen" in `classifier.py` from "actually do it" 
 - [x] Optional recursive mode for subdirectories
 - [x] `--older-than` flag that only organizes files not modified recently
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## Author
 
 **Mugdho (All Asmaul Husnain)**
