@@ -25,6 +25,8 @@ from pathlib import Path
 from src.classifier import CATEGORIES, classify, load_category_overrides
 from src.mover import move_file, resolve_destination
 
+__version__ = "1.1.0"
+
 
 def setup_logging(target_root: Path, quiet: bool = False) -> logging.Logger:
     """
@@ -342,6 +344,11 @@ def main() -> None:
     parser.add_argument(
         "--path", required=True,
         help="Directory to organize, e.g. ~/Downloads"
+    )
+    parser.add_argument(
+        "--version", action="version",
+        version=f"%(prog)s {__version__}",
+        help="Print the version and exit."
     )
     parser.add_argument(
         "--dry-run", action="store_true",

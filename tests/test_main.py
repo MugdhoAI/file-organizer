@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 from main import (
+    __version__,
     collect_files,
     main,
     organize,
@@ -773,6 +774,15 @@ class TestCollectFiles(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    def test_main_version_flag_prints_version_and_exits_zero(self):
+        out = io.StringIO()
+        with mock.patch("sys.argv", ["main.py", "--version"]):
+            with redirect_stdout(out):
+                with self.assertRaises(SystemExit) as ctx:
+                    main()
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertIn(__version__, out.getvalue())
+
     def test_main_dry_run_moves_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
