@@ -67,7 +67,10 @@ def load_category_overrides(config_path: Path) -> dict[str, str]:
         {".nef": "Images", ".blend": "Code"}
     Keys must start with a dot and values must be non-empty strings.
     Extensions are lowercased on load, so ".NEF" and ".nef" mean the
-    same thing.
+    same thing. Category names must be plain folder names: a value
+    with a path separator, such as "../Escaped", is rejected,
+    because the category is joined onto the target directory and
+    anything else could move files outside it.
 
     Raises:
         ValueError: If the file is not a JSON object, or a rule is
@@ -93,7 +96,14 @@ def load_category_overrides(config_path: Path) -> dict[str, str]:
                 f"Bad category in {config_path} for {extension!r}: "
                 "categories must be non-empty strings."
             )
-        overrides[extension.lower()] = category.strip()
+        name = category.strip()
+        if "/" in name or "\\" in name or name in (".", ".."):
+            raise ValueError(
+                f"Bad category in {config_path} for {extension!r}: "
+                f"{name!r} is not a plain folder name. Categories "
+                "must not contain path separators."
+            )
+        overrides[extension.lower()] = name
     return overrides
 
 

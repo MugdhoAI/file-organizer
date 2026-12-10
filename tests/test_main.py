@@ -159,6 +159,23 @@ class TestCategoryOverrides(unittest.TestCase):
                 load_category_overrides(config), {".nef": "Images"}
             )
 
+    def test_load_overrides_rejects_category_with_path_separator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            for bad in ('"../Escaped"', '"a/b"', '"a\\\\b"', '".."', '"."'):
+                config.write_text('{".jpg": ' + bad + "}")
+                with self.subTest(category=bad):
+                    with self.assertRaises(ValueError):
+                        load_category_overrides(config)
+
+    def test_load_overrides_allows_category_name_with_space(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text('{".nef": "My Photos"}')
+            self.assertEqual(
+                load_category_overrides(config), {".nef": "My Photos"}
+            )
+
     def test_load_overrides_empty_object_is_allowed(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "rules.json"
