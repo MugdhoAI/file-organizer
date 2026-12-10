@@ -26,11 +26,12 @@ from src.classifier import CATEGORIES, classify, load_category_overrides
 from src.mover import move_file, resolve_destination
 
 
-def setup_logging(target_root: Path) -> logging.Logger:
+def setup_logging(target_root: Path, quiet: bool = False) -> logging.Logger:
     """
     Configure logging to write to both a .log file inside the target
     directory and to the console, so every run leaves an audit trail
-    of what moved where.
+    of what moved where. With quiet=True only the log file is
+    written, for scheduled runs where console output is just noise.
     """
     log_file = target_root / f"organizer_{datetime.now():%Y%m%d_%H%M%S}.log"
 
@@ -44,14 +45,15 @@ def setup_logging(target_root: Path) -> logging.Logger:
         handler.close()
 
     file_handler = logging.FileHandler(log_file)
-    console_handler = logging.StreamHandler(sys.stdout)
 
     formatter = logging.Formatter("%(asctime)s | %(message)s", datefmt="%H:%M:%S")
     file_handler.setFormatter(formatter)
-    console_handler.setFormatter(formatter)
 
     logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
+    if not quiet:
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
     return logger
 
 
@@ -127,7 +129,7 @@ def parse_older_than(value: str) -> int:
 def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              exclude: list[str] | None = None,
              overrides: dict[str, str] | None = None,
-             older_than: int | None = None) -> dict:
+             older_than: int | None = None, quiet: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -146,6 +148,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             whose last modification time is at least this many days
             ago are organized. More recently modified files are left
             exactly where they are.
+        quiet: If True, log lines go to the run log file only and
+            nothing is printed to the console.
 
     Returns:
         A summary dict with moved count, skipped count, dry_run flag,
@@ -159,7 +163,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if not target_root.is_dir():
         raise NotADirectoryError(f"{target_root} is not a valid directory.")
 
-    logger = setup_logging(target_root)
+    logger = setup_logging(target_root, quiet=quiet)
     mode_label = "DRY RUN" if dry_run else "LIVE"
     logger.info(f"Starting organizer on {target_root} [{mode_label}]")
 
@@ -360,6 +364,11 @@ def main() -> None:
         "files are left where they are."
     )
     parser.add_argument(
+        "--quiet", action="store_true",
+        help="Log to the run log file only, with no console output. "
+        "Handy for scheduled runs."
+    )
+    parser.add_argument(
         "--undo", action="store_true",
         help="Reverse the most recent organize run in --path, using "
         "its log file. Moves files back to their original locations."
@@ -389,7 +398,7 @@ def main() -> None:
     try:
         organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
                  exclude=args.exclude, overrides=overrides,
-                 older_than=args.older_than)
+                 older_than=args.older_than, quiet=args.quiet)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)

@@ -329,6 +329,20 @@ class TestOrganize(unittest.TestCase):
             self.assertTrue((root / "Other" / "notes.log").exists())
             self.assertTrue((root / "organizer_20260101_000000.log").exists())
 
+    def test_quiet_run_prints_nothing_but_still_logs_to_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_file(root, "photo.jpg")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                summary = organize(str(root), quiet=True)
+            self.assertEqual(summary["moved"], 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertTrue((root / "Images" / "photo.jpg").exists())
+            logs = list(root.glob("organizer_*.log"))
+            self.assertEqual(len(logs), 1)
+            self.assertIn("Moved: photo.jpg", logs[0].read_text())
+
     def test_second_run_does_not_duplicate_log_handlers(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -745,6 +759,19 @@ class TestCli(unittest.TestCase):
                 with self.assertRaises(SystemExit) as ctx:
                     main()
             self.assertEqual(ctx.exception.code, 2)
+
+    def test_main_quiet_flag_suppresses_console_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_file(root, "photo.jpg")
+            out = io.StringIO()
+            with mock.patch(
+                "sys.argv", ["main.py", "--path", tmp, "--quiet"]
+            ):
+                with redirect_stdout(out):
+                    main()
+            self.assertEqual(out.getvalue(), "")
+            self.assertTrue((root / "Images" / "photo.jpg").exists())
 
     def test_main_undo_flag_restores_files(self):
         with tempfile.TemporaryDirectory() as tmp:
