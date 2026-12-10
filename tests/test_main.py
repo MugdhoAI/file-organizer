@@ -382,6 +382,44 @@ class TestOrganize(unittest.TestCase):
             self.assertTrue((root / "Scripts" / "raw.nef").exists())
             self.assertFalse((root / "Scripts" / "raw_1.nef").exists())
 
+    def test_permission_denied_move_is_skipped_not_fatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_file(root, "locked.jpg")
+            make_file(root, "photo.jpg")
+            real_move = move_file
+
+            def flaky_move(file_path, *args, **kwargs):
+                if file_path.name == "locked.jpg":
+                    raise PermissionError("denied")
+                return real_move(file_path, *args, **kwargs)
+
+            with mock.patch("main.move_file", side_effect=flaky_move):
+                summary = organize(str(root))
+            self.assertEqual(summary["moved"], 1)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertTrue((root / "locked.jpg").exists())
+            self.assertTrue((root / "Images" / "photo.jpg").exists())
+
+    def test_os_error_move_is_skipped_not_fatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_file(root, "gone.jpg")
+            make_file(root, "photo.jpg")
+            real_move = move_file
+
+            def flaky_move(file_path, *args, **kwargs):
+                if file_path.name == "gone.jpg":
+                    raise OSError("device busy")
+                return real_move(file_path, *args, **kwargs)
+
+            with mock.patch("main.move_file", side_effect=flaky_move):
+                summary = organize(str(root))
+            self.assertEqual(summary["moved"], 1)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertTrue((root / "gone.jpg").exists())
+            self.assertTrue((root / "Images" / "photo.jpg").exists())
+
     def test_dry_run_recursive_plans_unique_destination_per_same_named_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
