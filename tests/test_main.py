@@ -132,6 +132,39 @@ class TestCategoryOverrides(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_category_overrides(config)
 
+    def test_load_overrides_missing_file_raises_os_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(OSError):
+                load_category_overrides(Path(tmp) / "missing.json")
+
+    def test_load_overrides_invalid_json_raises_value_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text("{not json")
+            with self.assertRaises(ValueError):
+                load_category_overrides(config)
+
+    def test_load_overrides_rejects_non_string_category(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text('{".nef": 42}')
+            with self.assertRaises(ValueError):
+                load_category_overrides(config)
+
+    def test_load_overrides_strips_category_whitespace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text('{".nef": "  Images  "}')
+            self.assertEqual(
+                load_category_overrides(config), {".nef": "Images"}
+            )
+
+    def test_load_overrides_empty_object_is_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text("{}")
+            self.assertEqual(load_category_overrides(config), {})
+
     def test_classify_prefers_override_over_builtin(self):
         self.assertEqual(
             classify(Path("script.py"), {".py": "Scripts"}), "Scripts"
@@ -483,6 +516,30 @@ class TestParseOlderThan(unittest.TestCase):
         with self.assertRaises(argparse.ArgumentTypeError):
             parse_older_than("-5")
 
+    def test_uppercase_d_suffix_is_accepted(self):
+        self.assertEqual(parse_older_than("30D"), 30)
+
+    def test_surrounding_whitespace_is_ignored(self):
+        self.assertEqual(parse_older_than("  30d  "), 30)
+
+    def test_space_before_d_suffix_is_accepted(self):
+        self.assertEqual(parse_older_than("30 d"), 30)
+
+    def test_zero_with_d_suffix_is_allowed(self):
+        self.assertEqual(parse_older_than("0d"), 0)
+
+    def test_fractional_days_raise_argument_type_error(self):
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_older_than("1.5")
+
+    def test_empty_value_raises_argument_type_error(self):
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_older_than("")
+
+    def test_bare_d_suffix_raises_argument_type_error(self):
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_older_than("d")
+
 
 class TestOlderThanOrganize(unittest.TestCase):
     def test_only_files_older_than_threshold_are_moved(self):
@@ -732,6 +789,17 @@ class TestCli(unittest.TestCase):
             with mock.patch(
                 "sys.argv",
                 ["main.py", "--path", tmp, "--config", str(config)],
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    main()
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_main_missing_config_file_exits_nonzero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = str(Path(tmp) / "missing.json")
+            with mock.patch(
+                "sys.argv",
+                ["main.py", "--path", tmp, "--config", missing],
             ):
                 with self.assertRaises(SystemExit) as ctx:
                     main()
