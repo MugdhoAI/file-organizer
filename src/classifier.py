@@ -20,7 +20,7 @@ CATEGORY_MAP: dict[str, str] = {
     ".gif": "Images", ".svg": "Images", ".webp": "Images",
     ".bmp": "Images", ".tiff": "Images", ".tif": "Images",
     ".ico": "Images", ".heic": "Images", ".raw": "Images",
-    ".psd": "Images",
+    ".psd": "Images", ".avif": "Images", ".jfif": "Images",
     # Documents
     ".pdf": "Documents", ".doc": "Documents", ".docx": "Documents",
     ".txt": "Documents", ".md": "Documents", ".xlsx": "Documents",
@@ -31,14 +31,17 @@ CATEGORY_MAP: dict[str, str] = {
     # Videos
     ".mp4": "Videos", ".mov": "Videos", ".avi": "Videos", ".mkv": "Videos",
     ".webm": "Videos", ".mpg": "Videos", ".mpeg": "Videos",
-    ".wmv": "Videos", ".flv": "Videos",
+    ".wmv": "Videos", ".flv": "Videos", ".m4v": "Videos",
+    ".3gp": "Videos",
     # Audio
     ".mp3": "Audio", ".wav": "Audio", ".flac": "Audio",
     ".ogg": "Audio", ".opus": "Audio", ".m4a": "Audio", ".aac": "Audio",
+    ".aiff": "Audio", ".m4b": "Audio",
     # Archives
     ".zip": "Archives", ".rar": "Archives", ".7z": "Archives", ".tar": "Archives",
     ".gz": "Archives", ".xz": "Archives", ".bz2": "Archives",
-    ".dmg": "Archives", ".iso": "Archives",
+    ".dmg": "Archives", ".iso": "Archives", ".zst": "Archives",
+    ".tgz": "Archives",
     # Code
     ".py": "Code", ".js": "Code", ".html": "Code", ".css": "Code",
     ".json": "Code", ".java": "Code", ".cpp": "Code",
@@ -46,6 +49,7 @@ CATEGORY_MAP: dict[str, str] = {
     ".h": "Code", ".hpp": "Code", ".go": "Code", ".rs": "Code",
     ".rb": "Code", ".php": "Code", ".sql": "Code", ".yaml": "Code",
     ".yml": "Code", ".toml": "Code", ".sh": "Code", ".xml": "Code",
+    ".ipynb": "Code", ".swift": "Code", ".kt": "Code",
 }
 
 FALLBACK_CATEGORY = "Other"

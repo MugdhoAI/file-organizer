@@ -67,6 +67,19 @@ class TestClassify(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(classify(Path(name)), expected)
 
+    def test_more_extensions_added_to_map(self):
+        cases = {
+            "photo.avif": "Images", "photo.jfif": "Images",
+            "clip.m4v": "Videos", "clip.3gp": "Videos",
+            "sound.aiff": "Audio", "audiobook.m4b": "Audio",
+            "pack.zst": "Archives", "pack.tgz": "Archives",
+            "notebook.ipynb": "Code", "app.swift": "Code",
+            "main.kt": "Code",
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(classify(Path(name)), expected)
+
     def test_unknown_extension_falls_back_to_other(self):
         self.assertEqual(classify(Path("weird.xyz")), "Other")
 
