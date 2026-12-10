@@ -23,6 +23,8 @@ $ python main.py --path ~/Downloads --dry-run
 - **Collision handling** renames a file if the destination filename already exists, such as `photo_1.jpg` or `photo_2.jpg`, instead of overwriting existing data
 - **Exclude patterns** leave files matching a glob, such as `*.tmp`, exactly where they are with `--exclude`
 - **Custom category rules** define your own extension to category mapping in a JSON file with `--config`, for example `{".nef": "Images"}`; your rules win over the built-in map
+- **Older-than filter** only organizes files not modified recently with `--older-than 30` (or `--older-than 30d`), so files still being worked on stay where they are
+- **Quiet mode** logs to the run log file only, with no console output, using `--quiet`; handy for scheduled runs
 - **Undo** reverses the most recent run from its log file with `--undo`, moving files back to their original locations under their original names, including files collected from subfolders by a recursive run
 - **Logging** writes a timestamped `.log` file into the target directory so every move can be reviewed later
 - **Run summary** `organize()` returns a dict with moved count, skipped count, dry run flag, and per-category counts under `by_category`, so scripts can check the result
@@ -67,6 +69,12 @@ python main.py --path ~/Downloads --exclude "*.tmp" --exclude "draft*"
 
 # Use your own category rules from a JSON file
 python main.py --path ~/Downloads --config rules.json
+
+# Only organize files not modified in the last 30 days
+python main.py --path ~/Downloads --older-than 30
+
+# Run silently: log to file only, nothing on the console
+python main.py --path ~/Downloads --quiet
 
 # Reverse the most recent run, using its log file
 python main.py --path ~/Downloads --undo
