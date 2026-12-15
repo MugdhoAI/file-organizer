@@ -128,3 +128,92 @@ def classify(file_path: Path, overrides: dict[str, str] | None = None) -> str:
         if category is not None:
             return category
     return CATEGORY_MAP.get(extension, FALLBACK_CATEGORY)
+
+
+def _validate_category(config_path: Path, where: str, category) -> str:
+    if not isinstance(category, str) or not category.strip():
+        raise ValueError(
+            f"Bad category in {config_path} for {where}: "
+            "categories must be non-empty strings."
+        )
+    name = category.strip()
+    if "/" in name or "\\" in name or name in (".", ".."):
+        raise ValueError(
+            f"Bad category in {config_path} for {where}: "
+            f"{name!r} is not a plain folder name. Categories "
+            "must not contain path separators."
+        )
+    return name
+
+
+def load_rules_config(config_path: Path) -> dict:
+    """
+    Read the full rules config from a JSON file.
+
+    Two shapes are accepted. The original flat shape maps
+    extensions to categories: {".nef": "Images"}. The structured
+    shape groups rules by kind:
+
+        {
+          "extensions": {".nef": "Images"},
+          "name_rules": [
+            {"pattern": "^invoice", "category": "Invoices"}
+          ],
+          "size_rules": [
+            {"min_bytes": 104857600, "category": "Large Files"}
+          ]
+        }
+
+    Unknown top level keys in the structured shape are rejected
+    so a typo like "extenions" fails loudly instead of silently
+    doing nothing.
+
+    Returns:
+        A dict with "extensions", "name_rules", and "size_rules".
+    """
+    with open(config_path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{config_path} must contain a JSON object of rules."
+        )
+    structured_keys = {"extensions", "name_rules", "size_rules"}
+    if not structured_keys & set(data):
+        return {
+            "extensions": load_category_overrides(config_path),
+            "name_rules": [],
+            "size_rules": [],
+        }
+    unknown = set(data) - structured_keys
+    if unknown:
+        raise ValueError(
+            f"Unknown rule keys in {config_path}: "
+            f"{', '.join(sorted(unknown))}. Expected only "
+            "extensions, name_rules, and size_rules."
+        )
+    extensions_data = data.get("extensions", {})
+    if not isinstance(extensions_data, dict):
+        raise ValueError(
+            f'"extensions" in {config_path} must be an object '
+            "mapping extensions to categories."
+        )
+    extensions: dict[str, str] = {}
+    for extension, category in extensions_data.items():
+        if not extension.startswith("."):
+            raise ValueError(
+                f"Bad extension in {config_path}: {extension!r} "
+                "(extensions must start with a dot)."
+            )
+        extensions[extension.lower()] = _validate_category(
+            config_path, repr(extension), category)
+    name_rules = data.get("name_rules", [])
+    size_rules = data.get("size_rules", [])
+    if not isinstance(name_rules, list):
+        raise ValueError(f'"name_rules" in {config_path} must be a list.')
+    if not isinstance(size_rules, list):
+        raise ValueError(f'"size_rules" in {config_path} must be a list.')
+    return {
+        "extensions": extensions,
+        "name_rules": name_rules,
+        "size_rules": size_rules,
+    }
