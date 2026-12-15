@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.0.0 - 2026-12-15
+
+### Added
+
+- Run manifests: every run writes a JSON manifest recording each
+  move, each per-file error, and the summary.
+- Multi level undo from manifests. Repeated `--undo` walks back
+  through earlier runs, one run at a time. Directories organized
+  before manifests existed still undo from the run log.
+- Partial failure report and `--rollback-on-error`.
+- Symlink policy: symlinks are skipped by default,
+  `--follow-symlinks` organizes them.
+- Rules engine: structured config with name rules (regex), size
+  rules (ranges and human sizes), include patterns, and
+  `--max-depth`. Precedence is name, then size, then extension.
+- `--by-date` sorts into year/month folders by modification time.
+- Duplicate detection by SHA-256 with `--duplicates report`,
+  `skip`, or `quarantine`. Nothing is ever deleted.
+- `--copy` copies instead of moving; undo removes the copies.
+- `--cleanup-empty` removes folders emptied by a recursive run.
+- Installable `file-organizer` command, `--json` summary output,
+  and documented exit codes (0 done, 1 could not start,
+  2 partial failure).
+
+### Changed
+
+- Undo reads the run manifest instead of parsing the human
+  readable log. This is the breaking internal change behind the
+  major version bump; old directories still undo from their log.
+- Python 3.10 or higher is now required.
+
 ## 1.1.0 - 2026-12-10
 
 ### Added
