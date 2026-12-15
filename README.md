@@ -61,7 +61,12 @@ $ python main.py --path ~/Downloads --dry-run
 ```bash
 git clone https://github.com/MugdhoAI/file-organizer
 cd file-organizer
+pip install .
+file-organizer --path ~/Downloads --dry-run
 ```
+
+Running from the clone without installing also works: replace
+`file-organizer` with `python main.py` in every example.
 
 ### Usage
 
@@ -163,3 +168,19 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 **Mugdho (All Asmaul Husnain)**
 
 [GitHub](https://github.com/MugdhoAI) | [LinkedIn](https://linkedin.com/in/mugdhoai)
+
+## Scripting
+
+`--json` prints only the run summary as JSON, which makes the tool
+easy to drive from scripts and scheduled jobs:
+
+```bash
+file-organizer --path ~/Downloads --json
+```
+
+Exit codes:
+
+- `0`: the run completed, or there was nothing to do
+- `1`: the run could not start, for example a bad path or config
+- `2`: the run finished but some files could not be moved. The
+  summary and the run manifest name each failure and its reason

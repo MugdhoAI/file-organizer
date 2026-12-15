@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import fnmatch
+import json
 import re
 import logging
 import os
@@ -41,7 +42,12 @@ from src.manifest import (
 from src.duplicates import find_duplicates
 from src.mover import move_file, resolve_destination
 
-__version__ = "1.1.0"
+try:
+    from importlib.metadata import PackageNotFoundError, version
+
+    __version__ = version("file-organizer")
+except PackageNotFoundError:
+    __version__ = "1.1.0"
 
 
 def setup_logging(target_root: Path, quiet: bool = False) -> logging.Logger:
@@ -554,6 +560,11 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--json", action="store_true",
+        help="Print the run summary as JSON and nothing else, "
+        "for scripts. Implies --quiet."
+    )
+    parser.add_argument(
         "--cleanup-empty", action="store_true",
         help="With --recursive, remove folders left empty after "
         "their files were organized. Never removes the target "
@@ -606,14 +617,18 @@ def main() -> None:
             sys.exit(1)
 
     try:
-        organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
+        summary = organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
                  exclude=args.exclude, overrides=overrides,
-                 older_than=args.older_than, quiet=args.quiet,
+                 older_than=args.older_than, quiet=args.quiet or args.json,
                  rollback_on_error=args.rollback_on_error,
                  follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates, copy=args.copy, cleanup_empty=args.cleanup_empty)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
+    if args.json:
+        print(json.dumps(summary, indent=2, sort_keys=True))
+    if summary["partial"]:
+        sys.exit(2)
 
 
 if __name__ == "__main__":

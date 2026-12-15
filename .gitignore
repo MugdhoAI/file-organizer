@@ -20,3 +20,8 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Packaging build artifacts
+dist/
+build/
+*.egg-info/
