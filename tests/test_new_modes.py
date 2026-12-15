@@ -115,3 +115,24 @@ class TestCopyMode(unittest.TestCase):
             self.assertEqual(undone["undone"], 1)
             self.assertTrue((Path(tmp) / "photo.jpg").exists())
             self.assertFalse((Path(tmp) / "Images" / "photo.jpg").exists())
+
+
+class TestCleanupEmpty(unittest.TestCase):
+    def test_removes_folders_emptied_by_recursive_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "inbox/deep/photo.jpg", "image")
+            make_file(tmp, "keep/readme.txt", "stay")
+            (Path(tmp) / "keep" / ".hidden").mkdir()
+            summary = organize(tmp, quiet=True, recursive=True,
+                               cleanup_empty=True,
+                               exclude=["readme.txt"])
+            self.assertEqual(summary["removed_folders"], 2)
+            self.assertFalse((Path(tmp) / "inbox").exists())
+            self.assertTrue((Path(tmp) / "keep").exists())
+            self.assertTrue((Path(tmp) / "Images" / "photo.jpg").exists())
+
+    def test_cleanup_is_opt_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "inbox/photo.jpg", "image")
+            organize(tmp, quiet=True, recursive=True)
+            self.assertTrue((Path(tmp) / "inbox").exists())

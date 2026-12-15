@@ -169,7 +169,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              include: list[str] | None = None,
              max_depth: int | None = None,
              rules: dict | None = None, by_date: bool = False,
-             duplicates: str = "off", copy: bool = False) -> dict:
+             duplicates: str = "off", copy: bool = False,
+             cleanup_empty: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -276,7 +277,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         logger.info("No files found to organize.")
         summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
                    "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0,
-                   "duplicates": duplicate_groups}
+                   "duplicates": duplicate_groups, "removed_folders": 0}
         manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
         summary["manifest"] = write_manifest(target_root, manifest).name
         return summary
@@ -353,6 +354,18 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         )
         logger.warning(
             f"Rolled back {rolled_back} move(s) after partial failure.")
+    removed_folders = 0
+    if cleanup_empty and recursive and not dry_run and not copy:
+        for dirpath, dirnames, filenames in os.walk(
+                target_root, topdown=False):
+            folder = Path(dirpath)
+            if folder == target_root or folder.name.startswith("."):
+                continue
+            if not any(folder.iterdir()):
+                folder.rmdir()
+                removed_folders += 1
+        if removed_folders:
+            logger.info(f"Removed {removed_folders} empty folder(s).")
     summary = {
         "moved": moved_count,
         "skipped": skipped_count,
@@ -362,6 +375,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         "partial": bool(errors),
         "rolled_back": rolled_back,
         "duplicates": duplicate_groups,
+        "removed_folders": removed_folders,
     }
     manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
     summary["manifest"] = write_manifest(target_root, manifest).name
@@ -540,6 +554,12 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--cleanup-empty", action="store_true",
+        help="With --recursive, remove folders left empty after "
+        "their files were organized. Never removes the target "
+        "folder itself or hidden folders."
+    )
+    parser.add_argument(
         "--copy", action="store_true",
         help="Copy files into category folders instead of moving "
         "them. Undo removes the copies and leaves originals alone."
@@ -590,7 +610,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates, copy=args.copy)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates, copy=args.copy, cleanup_empty=args.cleanup_empty)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
