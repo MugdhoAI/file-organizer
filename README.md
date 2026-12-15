@@ -25,7 +25,11 @@ $ python main.py --path ~/Downloads --dry-run
 - **Custom category rules** define your own extension to category mapping in a JSON file with `--config`, for example `{".nef": "Images"}`; your rules win over the built-in map
 - **Older-than filter** only organizes files not modified recently with `--older-than 30` (or `--older-than 30d`), so files still being worked on stay where they are
 - **Quiet mode** logs to the run log file only, with no console output, using `--quiet`; handy for scheduled runs
-- **Undo** reverses the most recent run from its log file with `--undo`, moving files back to their original locations under their original names, including files collected from subfolders by a recursive run
+- **Undo** reverses runs from their JSON manifest with `--undo`, moving files back to their original locations under their original names, including files collected from subfolders by a recursive run. Repeated `--undo` walks back through earlier runs, one run at a time. Directories organized before manifests existed still undo from the run log
+- **Run manifest** every run writes an `organizer_<timestamp>_manifest.json` file recording each move, each per-file error, and the summary, so undo never has to parse the human readable log
+- **Partial failure report** if a file cannot be moved, the summary and manifest name it and the reason, and the run is marked partial instead of pretending everything worked
+- **Rollback on error** with `--rollback-on-error`, a partial run moves everything it already sorted back to where it came from
+- **Symlink policy** symlinked files are left alone by default; pass `--follow-symlinks` to organize them too
 - **Logging** writes a timestamped `.log` file into the target directory so every move can be reviewed later
 - **Run summary** `organize()` returns a dict with moved count, skipped count, dry run flag, and per-category counts under `by_category`, so scripts can check the result
 - **Deterministic order** files are processed in sorted order, so the log and the summary come out the same way every time for the same directory
@@ -76,8 +80,14 @@ python main.py --path ~/Downloads --older-than 30
 # Run silently: log to file only, nothing on the console
 python main.py --path ~/Downloads --quiet
 
-# Reverse the most recent run, using its log file
+# Reverse the most recent run, using its manifest
 python main.py --path ~/Downloads --undo
+
+# Undo again to reverse the run before that
+python main.py --path ~/Downloads --undo
+
+# Roll everything back if any single file fails to move
+python main.py --path ~/Downloads --rollback-on-error
 ```
 
 A config file maps extensions to category names, for example:

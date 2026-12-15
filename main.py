@@ -23,6 +23,14 @@ from datetime import datetime
 from pathlib import Path
 
 from src.classifier import CATEGORIES, classify, load_category_overrides
+from src.manifest import (
+    build_manifest,
+    is_manifest_name,
+    list_manifests,
+    new_run_id,
+    read_manifest,
+    write_manifest,
+)
 from src.mover import move_file, resolve_destination
 
 __version__ = "1.1.0"
@@ -71,7 +79,8 @@ def is_organizer_log(name: str) -> bool:
 
 
 def collect_files(target_root: Path, recursive: bool,
-                  extra_categories: set[str] | None = None) -> list[Path]:
+                  extra_categories: set[str] | None = None,
+                  follow_symlinks: bool = False) -> list[Path]:
     """
     Gather the files to organize, in sorted order so runs are
     deterministic: the log lines and the summary come out the same
@@ -86,7 +95,10 @@ def collect_files(target_root: Path, recursive: bool,
     into a custom folder and rename them again on every run.
     """
     if not recursive:
-        return sorted(f for f in target_root.iterdir() if f.is_file())
+        return sorted(
+            f for f in target_root.iterdir()
+            if f.is_file() and (follow_symlinks or not f.is_symlink())
+        )
 
     skip = set(CATEGORIES) | set(extra_categories or ())
     files: list[Path] = []
@@ -99,7 +111,7 @@ def collect_files(target_root: Path, recursive: bool,
             # Regular files only, matching non-recursive mode: a
             # broken symlink or a fifo is not something to sort,
             # and moving one would be a surprise.
-            if path.is_file():
+            if path.is_file() and (follow_symlinks or not path.is_symlink()):
                 files.append(path)
     return sorted(files)
 
@@ -136,7 +148,9 @@ def parse_older_than(value: str) -> int:
 def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              exclude: list[str] | None = None,
              overrides: dict[str, str] | None = None,
-             older_than: int | None = None, quiet: bool = False) -> dict:
+             older_than: int | None = None, quiet: bool = False,
+             rollback_on_error: bool = False,
+             follow_symlinks: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -180,10 +194,12 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     candidates = collect_files(
         target_root, recursive,
         extra_categories=set(overrides.values()) if overrides else None,
+        follow_symlinks=follow_symlinks,
     )
     files = [
         f for f in candidates
         if not f.name.startswith(".") and not is_organizer_log(f.name)
+        and not is_manifest_name(f.name)
     ]
 
     # Excluded files stay exactly where they are: a temp file or a
@@ -200,9 +216,17 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         cutoff = time.time() - older_than * 86400
         files = [f for f in files if f.stat().st_mtime <= cutoff]
 
+    run_id = new_run_id()
+    moves: list[dict] = []
+    errors: list[dict] = []
+
     if not files:
         logger.info("No files found to organize.")
-        return {"moved": 0, "skipped": 0, "dry_run": dry_run, "by_category": {}}
+        summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
+                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0}
+        manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
+        summary["manifest"] = write_manifest(target_root, manifest).name
+        return summary
 
     moved_count = 0
     skipped_count = 0
@@ -232,13 +256,21 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             except ValueError:
                 source_rel = file_path.name
             logger.info(f"{verb}: {source_rel} -> {category}/{destination.name}")
+            moves.append({
+                "source": source_rel,
+                "destination": destination.relative_to(target_root).as_posix(),
+                "category": category,
+                "action": "move",
+            })
             moved_count += 1
             by_category[category] = by_category.get(category, 0) + 1
         except PermissionError:
             logger.warning(f"Skipped (permission denied): {file_path.name}")
+            errors.append({"source": file_path.name, "error": "permission denied"})
             skipped_count += 1
         except OSError as e:
             logger.warning(f"Skipped ({e}): {file_path.name}")
+            errors.append({"source": file_path.name, "error": str(e)})
             skipped_count += 1
 
     logger.info(f"Done. {moved_count} file(s) organized, {skipped_count} skipped.")
@@ -248,12 +280,26 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             for category, count in sorted(by_category.items())
         )
         logger.info(f"By category: {breakdown}.")
-    return {
+    rolled_back = 0
+    if rollback_on_error and errors and moves and not dry_run:
+        rolled_back, _ = _restore_moves(
+            target_root,
+            [(m["source"], m["destination"]) for m in moves],
+        )
+        logger.warning(
+            f"Rolled back {rolled_back} move(s) after partial failure.")
+    summary = {
         "moved": moved_count,
         "skipped": skipped_count,
         "dry_run": dry_run,
         "by_category": by_category,
+        "errors": errors,
+        "partial": bool(errors),
+        "rolled_back": rolled_back,
     }
+    manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
+    summary["manifest"] = write_manifest(target_root, manifest).name
+    return summary
 
 
 def parse_undo_moves(log_path: Path) -> list[tuple[str, str]]:
@@ -282,40 +328,7 @@ def parse_undo_moves(log_path: Path) -> list[tuple[str, str]]:
     return moves
 
 
-def undo_last_run(target_path: str) -> dict:
-    """
-    Reverse the most recent organize run in a directory, using its log file.
-
-    Reads the newest organizer_*.log in the target directory and moves
-    each file it recorded back to its original location, under its
-    original name when that name is free there. The original location
-    is the path recorded in the log relative to the target root, and
-    its folder is recreated if it no longer exists. Logs written
-    before the original path was recorded hold only a bare name, so
-    those files are restored to the target root, as before. Files
-    that are no longer where the log says they are count as missing.
-    Empty category folders are left in place.
-
-    Returns:
-        A summary dict with undone count, missing count, and the name
-        of the log file used.
-
-    Raises:
-        NotADirectoryError: If target_path doesn't point to a real directory.
-        FileNotFoundError: If no organizer log exists in the directory.
-    """
-    target_root = Path(target_path).expanduser().resolve()
-
-    if not target_root.is_dir():
-        raise NotADirectoryError(f"{target_root} is not a valid directory.")
-
-    logs = sorted(target_root.glob("organizer_*.log"))
-    if not logs:
-        raise FileNotFoundError(f"No organizer log found in {target_root}.")
-
-    log_path = logs[-1]
-    moves = parse_undo_moves(log_path)
-
+def _restore_moves(target_root: Path, moves: list[tuple[str, str]]) -> tuple[int, int]:
     undone_count = 0
     missing_count = 0
     for source_rel, dest_rel in moves:
@@ -329,12 +342,61 @@ def undo_last_run(target_path: str) -> dict:
         destination = resolve_destination(restore_folder, original)
         shutil.move(str(moved_path), str(destination))
         undone_count += 1
+    return undone_count, missing_count
 
-    return {
-        "undone": undone_count,
-        "missing": missing_count,
-        "log": log_path.name,
-    }
+
+def undo_last_run(target_path: str) -> dict:
+    """
+    Reverse the most recent organize run in a directory.
+
+    Prefers the newest run manifest, which records exact source
+    and destination paths. Falls back to the newest run log for
+    directories organized before manifests existed. A dry run
+    manifest records planned moves only, so undoing it correctly
+    undoes nothing.
+
+    Returns:
+        A summary dict with undone count, missing count, and the
+        name of the manifest or log file used.
+
+    Raises:
+        NotADirectoryError: If target_path doesn't point to a real directory.
+        FileNotFoundError: If no manifest or organizer log exists.
+    """
+    target_root = Path(target_path).expanduser().resolve()
+
+    if not target_root.is_dir():
+        raise NotADirectoryError(f"{target_root} is not a valid directory.")
+
+    manifests = list_manifests(target_root)
+    if manifests:
+        for manifest_path in reversed(manifests):
+            manifest = read_manifest(manifest_path)
+            if manifest.get("dry_run") or manifest.get("status") == "undone":
+                continue
+            moves = [
+                (move["source"], move["destination"])
+                for move in manifest["moves"]
+            ]
+            undone_count, missing_count = _restore_moves(target_root, moves)
+            manifest["status"] = "undone"
+            manifest["undone_at"] = datetime.now().astimezone().isoformat()
+            write_manifest(target_root, manifest)
+            return {"undone": undone_count, "missing": missing_count,
+                    "log": manifest_path.name, "manifest": manifest_path.name}
+        newest = manifests[-1]
+        return {"undone": 0, "missing": 0, "log": newest.name,
+                "manifest": newest.name}
+
+    logs = sorted(target_root.glob("organizer_*.log"))
+    if not logs:
+        raise FileNotFoundError(f"No organizer log found in {target_root}.")
+
+    log_path = logs[-1]
+    undone_count, missing_count = _restore_moves(
+        target_root, parse_undo_moves(log_path))
+    return {"undone": undone_count, "missing": missing_count,
+            "log": log_path.name, "manifest": None}
 
 
 def main() -> None:
@@ -381,6 +443,16 @@ def main() -> None:
         "Handy for scheduled runs."
     )
     parser.add_argument(
+        "--follow-symlinks", action="store_true",
+        help="Organize symlinked files too. By default symlinks "
+        "are left where they are."
+    )
+    parser.add_argument(
+        "--rollback-on-error", action="store_true",
+        help="If any file fails to move, move everything from this "
+        "run back to where it came from."
+    )
+    parser.add_argument(
         "--undo", action="store_true",
         help="Reverse the most recent organize run in --path, using "
         "its log file. Moves files back to their original locations."
@@ -410,7 +482,9 @@ def main() -> None:
     try:
         organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
                  exclude=args.exclude, overrides=overrides,
-                 older_than=args.older_than, quiet=args.quiet)
+                 older_than=args.older_than, quiet=args.quiet,
+                 rollback_on_error=args.rollback_on_error,
+                 follow_symlinks=args.follow_symlinks)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)

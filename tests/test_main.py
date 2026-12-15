@@ -279,6 +279,7 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 3, "skipped": 0, "dry_run": False,
                 "by_category": {"Images": 1, "Documents": 1, "Audio": 1},
+                "errors": [], "partial": False, "rolled_back": 0, "manifest": summary["manifest"],
             })
             self.assertTrue((root / "Images" / "photo.jpg").exists())
             self.assertTrue((root / "Documents" / "report.pdf").exists())
@@ -303,16 +304,19 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 1, "skipped": 0, "dry_run": True,
                 "by_category": {"Images": 1},
+                "errors": [], "partial": False, "rolled_back": 0, "manifest": summary["manifest"],
             })
             self.assertTrue((root / "photo.jpg").exists())
             self.assertFalse((root / "Images").exists())
 
     def test_empty_directory_returns_zero_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(
-                organize(tmp),
-                {"moved": 0, "skipped": 0, "dry_run": False, "by_category": {}},
-            )
+            summary = organize(tmp)
+            self.assertEqual(summary, {
+                "moved": 0, "skipped": 0, "dry_run": False,
+                "by_category": {}, "errors": [], "partial": False, "rolled_back": 0,
+                "manifest": summary["manifest"],
+            })
 
     def test_invalid_path_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -696,6 +700,7 @@ class TestUndo(unittest.TestCase):
             summary = undo_last_run(str(root))
             self.assertEqual(summary, {
                 "undone": 0, "missing": 0, "log": summary["log"],
+                "manifest": summary["manifest"],
             })
             self.assertTrue((root / "photo.jpg").exists())
 
@@ -748,7 +753,7 @@ class TestCollectFiles(unittest.TestCase):
             names = {f.name for f in collect_files(root, recursive=True)}
             self.assertEqual(names, {"top.jpg"})
 
-    def test_recursive_collects_symlink_to_real_file(self):
+    def test_recursive_skips_symlink_to_real_file_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = make_file(root / "elsewhere", "real.jpg")
@@ -756,7 +761,12 @@ class TestCollectFiles(unittest.TestCase):
             sub.mkdir()
             (sub / "link.jpg").symlink_to(target)
             names = {f.name for f in collect_files(root, recursive=True)}
-            self.assertEqual(names, {"real.jpg", "link.jpg"})
+            self.assertEqual(names, {"real.jpg"})
+            followed = {
+                f.name for f in collect_files(
+                    root, recursive=True, follow_symlinks=True)
+            }
+            self.assertEqual(followed, {"real.jpg", "link.jpg"})
 
     def test_recursive_files_come_back_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as tmp:
