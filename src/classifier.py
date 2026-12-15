@@ -9,6 +9,7 @@ about when something goes wrong.
 """
 
 import json
+import re
 from pathlib import Path
 
 # Extension -> category name.
@@ -212,8 +213,41 @@ def load_rules_config(config_path: Path) -> dict:
         raise ValueError(f'"name_rules" in {config_path} must be a list.')
     if not isinstance(size_rules, list):
         raise ValueError(f'"size_rules" in {config_path} must be a list.')
+    checked_name_rules = []
+    for index, rule in enumerate(name_rules):
+        where = f"name_rules[{index}]"
+        if not isinstance(rule, dict):
+            raise ValueError(f"{where} in {config_path} must be an object.")
+        pattern = rule.get("pattern")
+        if not isinstance(pattern, str) or not pattern:
+            raise ValueError(
+                f"{where} in {config_path} needs a non-empty "
+                '"pattern" regex string.')
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            raise ValueError(
+                f"Bad regex in {config_path} for {where}: "
+                f"{pattern!r} ({error}).")
+        checked_name_rules.append({
+            "pattern": pattern,
+            "category": _validate_category(
+                config_path, where, rule.get("category")),
+        })
     return {
         "extensions": extensions,
-        "name_rules": name_rules,
+        "name_rules": checked_name_rules,
         "size_rules": size_rules,
     }
+
+
+def match_name_rules(file_path: Path, name_rules: list[dict]) -> str | None:
+    """
+    Return the category of the first name rule whose regex
+    matches the file name, or None. Rules are checked in config
+    order, so earlier rules win over later ones.
+    """
+    for rule in name_rules:
+        if re.search(rule["pattern"], file_path.name, re.IGNORECASE):
+            return rule["category"]
+    return None

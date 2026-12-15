@@ -45,3 +45,35 @@ class TestLoadRulesConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNameRules(unittest.TestCase):
+    def test_name_rule_matches_case_insensitively(self):
+        from src.classifier import match_name_rules
+        rules = [{"pattern": "^invoice", "category": "Invoices"}]
+        self.assertEqual(
+            match_name_rules(Path("Invoice_2026.pdf"), rules), "Invoices")
+        self.assertIsNone(match_name_rules(Path("photo.jpg"), rules))
+
+    def test_first_matching_name_rule_wins(self):
+        from src.classifier import match_name_rules
+        rules = [
+            {"pattern": "report", "category": "Reports"},
+            {"pattern": ".*", "category": "Everything"},
+        ]
+        self.assertEqual(
+            match_name_rules(Path("report.pdf"), rules), "Reports")
+
+    def test_bad_regex_is_rejected_at_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "Bad regex"):
+                load_rules_config(write_config(Path(tmp), {
+                    "name_rules": [{"pattern": "[unclosed",
+                                    "category": "Broken"}]}))
+
+    def test_name_rule_category_cannot_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "plain folder name"):
+                load_rules_config(write_config(Path(tmp), {
+                    "name_rules": [{"pattern": "x",
+                                    "category": "../Escaped"}]}))
