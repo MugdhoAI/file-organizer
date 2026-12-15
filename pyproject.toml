@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "file-organizer"
+version = "1.1.0"
+description = "Sort files in a directory into category subfolders, with manifests, multi level undo, and duplicate detection."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "All Asmaul Husnain" }]
+keywords = ["files", "organizer", "cli", "downloads"]
+
+[project.scripts]
+file-organizer = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = ["src"]
