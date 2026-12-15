@@ -291,3 +291,28 @@ def match_size_rules(size_bytes: int, size_rules: list[dict]) -> str | None:
             continue
         return rule["category"]
     return None
+
+
+def classify_with_rules(file_path: Path, rules: dict | None = None,
+                        size_bytes: int | None = None) -> str:
+    """
+    Decide a category using the full rule set.
+
+    Precedence, highest first:
+    1. Name rules, in config order. A name is the most specific
+       signal a user can give, for example invoices.
+    2. Size rules, in config order, when the size is known.
+    3. Extension overrides from the config.
+    4. The built-in extension map, then Other.
+    """
+    if rules:
+        category = match_name_rules(file_path, rules.get("name_rules", []))
+        if category is not None:
+            return category
+        if size_bytes is not None:
+            category = match_size_rules(
+                size_bytes, rules.get("size_rules", []))
+            if category is not None:
+                return category
+        return classify(file_path, rules.get("extensions") or None)
+    return classify(file_path)

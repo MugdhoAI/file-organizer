@@ -100,3 +100,39 @@ class TestSizeRules(unittest.TestCase):
                 load_rules_config(write_config(Path(tmp), {
                     "size_rules": [{"min_bytes": 200, "max_bytes": 100,
                                     "category": "Never"}]}))
+
+
+class TestRulePrecedence(unittest.TestCase):
+    RULES = {
+        "extensions": {".pdf": "Documents"},
+        "name_rules": [{"pattern": "^invoice", "category": "Invoices"}],
+        "size_rules": [{"min_bytes": 1000, "category": "Large Files"}],
+    }
+
+    def test_name_rule_beats_size_and_extension(self):
+        from src.classifier import classify_with_rules
+        self.assertEqual(
+            classify_with_rules(Path("invoice.pdf"), self.RULES, 5000),
+            "Invoices")
+
+    def test_size_rule_beats_extension(self):
+        from src.classifier import classify_with_rules
+        self.assertEqual(
+            classify_with_rules(Path("report.pdf"), self.RULES, 5000),
+            "Large Files")
+
+    def test_extension_used_when_nothing_else_matches(self):
+        from src.classifier import classify_with_rules
+        self.assertEqual(
+            classify_with_rules(Path("report.pdf"), self.RULES, 10),
+            "Documents")
+
+    def test_organize_applies_full_rules(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "invoice_1.pdf").write_text("x")
+            (root / "big.bin").write_text("x" * 2000)
+            summary = organize(str(root), quiet=True, rules=self.RULES)
+            self.assertEqual(summary["by_category"],
+                             {"Invoices": 1, "Large Files": 1})

@@ -22,7 +22,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from src.classifier import CATEGORIES, classify, load_category_overrides
+from src.classifier import (
+    CATEGORIES,
+    classify,
+    classify_with_rules,
+    load_category_overrides,
+    load_rules_config,
+)
 from src.manifest import (
     build_manifest,
     is_manifest_name,
@@ -158,7 +164,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              rollback_on_error: bool = False,
              follow_symlinks: bool = False,
              include: list[str] | None = None,
-             max_depth: int | None = None) -> dict:
+             max_depth: int | None = None,
+             rules: dict | None = None) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -252,7 +259,11 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     planned_destinations: set[Path] = set()
 
     for file_path in files:
-        category = classify(file_path, overrides)
+        if rules:
+            category = classify_with_rules(
+                file_path, rules, size_bytes=file_path.stat().st_size)
+        else:
+            category = classify(file_path, overrides)
         try:
             destination = move_file(
                 file_path, category, target_root, dry_run,
