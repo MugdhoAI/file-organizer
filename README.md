@@ -201,12 +201,11 @@ output, exit codes, and packaging.
 
 Separating "decide what should happen" in `classifier.py` from "actually do it" in `mover.py` made the dry run feature straightforward to implement. The same code path calculates the plan whether or not it executes it. I also learned the difference between catching a specific exception such as `PermissionError` and using a bare `except:`. The specific version lets me handle expected failures, such as a locked file, while allowing unexpected bugs to surface instead of hiding them.
 
-## Future Improvements
+## Roadmap
 
-- [x] User defined category rules via a JSON config file instead of hardcoded extensions
-- [x] `--undo` flag that reverses the last run using the log file
-- [x] Optional recursive mode for subdirectories
-- [x] `--older-than` flag that only organizes files not modified recently
+- [ ] Watch mode: organize new files as they land in a folder
+- [ ] Rule presets for common folders, such as screenshots and invoices
+- [ ] A `--plan` file that can be reviewed, edited, then applied
 
 ## Scripting
 
