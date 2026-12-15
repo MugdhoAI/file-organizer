@@ -38,3 +38,40 @@ class TestCollisionNamingProperties(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestManifestRoundTrip(unittest.TestCase):
+    def test_manifest_survives_write_and_read(self):
+        from src.manifest import build_manifest, read_manifest, write_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            moves = [{
+                "source": "sub/photo.jpg",
+                "destination": "Images/photo.jpg",
+                "category": "Images",
+                "action": "move",
+            }]
+            summary = {"moved": 1, "skipped": 0, "dry_run": False}
+            manifest = build_manifest(
+                "20261215_120000_000001", root, False, moves, [], summary)
+            path = write_manifest(root, manifest)
+            loaded = read_manifest(path)
+            self.assertEqual(loaded["moves"], moves)
+            self.assertEqual(loaded["summary"], summary)
+            self.assertEqual(loaded["status"], "completed")
+
+    def test_manifest_rejects_escaping_paths(self):
+        import json
+
+        from src.manifest import read_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "organizer_x_manifest.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "moves": [{"source": "../secret.txt",
+                           "destination": "Other/secret.txt"}],
+            }))
+            with self.assertRaises(ValueError):
+                read_manifest(path)
