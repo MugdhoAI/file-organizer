@@ -56,6 +56,19 @@ def read_manifest(path: Path) -> dict:
         )
     if not isinstance(data.get("moves"), list):
         raise ValueError(f"{path} manifest moves must be a list.")
+    for move in data["moves"]:
+        if not isinstance(move, dict):
+            raise ValueError(f"{path} manifest move entries must be objects.")
+        for key in ("source", "destination"):
+            value = move.get(key)
+            if not isinstance(value, str) or not value:
+                raise ValueError(
+                    f"{path} manifest move {key} must be a non-empty string.")
+            parts = Path(value).parts
+            if Path(value).is_absolute() or ".." in parts:
+                raise ValueError(
+                    f"{path} manifest move {key} escapes the target "
+                    f"directory: {value!r}.")
     return data
 
 

@@ -189,3 +189,31 @@ class TestFollowSymlinksFlag(unittest.TestCase):
             summary = organize(str(root), quiet=True, follow_symlinks=True)
             self.assertEqual(summary["moved"], 1)
             self.assertTrue((root / "Images" / "link.jpg").exists())
+
+
+class TestManifestValidation(unittest.TestCase):
+    def _write(self, root, moves):
+        path = root / manifest_name("20260101_000000_000000")
+        path.write_text(json.dumps(
+            {"schema_version": 1, "moves": moves}))
+        return path
+
+    def test_manifest_rejects_escaping_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), [
+                {"source": "a.jpg", "destination": "../a.jpg"}])
+            with self.assertRaises(ValueError):
+                read_manifest(path)
+
+    def test_manifest_rejects_absolute_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), [
+                {"source": "/etc/passwd", "destination": "Other/passwd"}])
+            with self.assertRaises(ValueError):
+                read_manifest(path)
+
+    def test_manifest_rejects_move_without_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), [{"source": "a.jpg"}])
+            with self.assertRaises(ValueError):
+                read_manifest(path)
