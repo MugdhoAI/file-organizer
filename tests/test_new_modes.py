@@ -1,0 +1,42 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+from main import organize
+
+
+def make_file(directory, name, content="x", mtime=None):
+    path = Path(directory) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
+
+
+class TestByDate(unittest.TestCase):
+    def test_sorts_into_year_month_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stamp = datetime(2025, 3, 14, 12, 0).timestamp()
+            make_file(tmp, "photo.jpg", mtime=stamp)
+            make_file(tmp, "notes.txt", mtime=datetime(2026, 12, 1, 12, 0).timestamp())
+            summary = organize(tmp, by_date=True, quiet=True)
+            self.assertEqual(summary["moved"], 2)
+            self.assertTrue((Path(tmp) / "2025" / "03" / "photo.jpg").exists())
+            self.assertTrue((Path(tmp) / "2026" / "12" / "notes.txt").exists())
+            self.assertEqual(summary["by_category"], {"2025/03": 1, "2026/12": 1})
+
+    def test_recursive_run_skips_year_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stamp = datetime(2025, 3, 14, 12, 0).timestamp()
+            make_file(tmp, "photo.jpg", mtime=stamp)
+            organize(tmp, by_date=True, quiet=True)
+            summary = organize(tmp, by_date=True, recursive=True, quiet=True)
+            self.assertEqual(summary["moved"], 0)
+            self.assertTrue((Path(tmp) / "2025" / "03" / "photo.jpg").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

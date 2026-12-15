@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import fnmatch
+import re
 import logging
 import os
 import shutil
@@ -115,6 +116,7 @@ def collect_files(target_root: Path, recursive: bool,
             depth = 0
         dirnames[:] = [
             d for d in dirnames if d not in skip and not d.startswith(".")
+            and not (depth == 0 and re.fullmatch(r"\d{4}", d))
         ]
         if max_depth is not None and depth >= max_depth:
             dirnames[:] = []
@@ -165,7 +167,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              follow_symlinks: bool = False,
              include: list[str] | None = None,
              max_depth: int | None = None,
-             rules: dict | None = None) -> dict:
+             rules: dict | None = None, by_date: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -266,7 +268,10 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     planned_destinations: set[Path] = set()
 
     for file_path in files:
-        if rules:
+        if by_date:
+            modified = datetime.fromtimestamp(file_path.stat().st_mtime)
+            category = f"{modified:%Y}/{modified:%m}"
+        elif rules:
             category = classify_with_rules(
                 file_path, rules, size_bytes=file_path.stat().st_size)
         else:
@@ -496,6 +501,11 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--by-date", action="store_true",
+        help="Sort into year/month folders by modification time, "
+        "for example 2026/12, instead of category folders."
+    )
+    parser.add_argument(
         "--undo", action="store_true",
         help="Reverse the most recent organize run in --path, using "
         "its log file. Moves files back to their original locations."
@@ -529,7 +539,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)

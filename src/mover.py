@@ -71,7 +71,7 @@ def move_file(file_path: Path, category: str, target_root: Path, dry_run: bool, 
     """
     dest_folder = target_root / category
     if not dry_run:
-        dest_folder.mkdir(exist_ok=True)
+        dest_folder.mkdir(parents=True, exist_ok=True)
 
     destination = resolve_destination(dest_folder, file_path, taken)
     if taken is not None:
