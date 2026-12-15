@@ -238,3 +238,17 @@ class TestIncludePatterns(unittest.TestCase):
             summary = organize(str(root), quiet=True,
                                include=["*.pdf"], exclude=["draft*"])
             self.assertEqual(summary["moved"], 0)
+
+
+class TestMaxDepth(unittest.TestCase):
+    def test_max_depth_limits_recursive_descent(self):
+        from main import collect_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "top.jpg").write_text("x")
+            (root / "a").mkdir(); (root / "a" / "one.jpg").write_text("x")
+            (root / "a" / "b").mkdir(); (root / "a" / "b" / "two.jpg").write_text("x")
+            names = {f.name for f in collect_files(root, True, max_depth=1)}
+            self.assertEqual(names, {"top.jpg", "one.jpg"})
+            names = {f.name for f in collect_files(root, True, max_depth=0)}
+            self.assertEqual(names, {"top.jpg"})
