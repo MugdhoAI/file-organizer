@@ -47,7 +47,7 @@ try:
 
     __version__ = version("file-organizer")
 except PackageNotFoundError:
-    __version__ = "1.1.0"
+    __version__ = "2.0.0"
 
 
 def setup_logging(target_root: Path, quiet: bool = False) -> logging.Logger:
