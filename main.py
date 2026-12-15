@@ -22,7 +22,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from src.classifier import CATEGORIES, classify, load_category_overrides
+from src.classifier import (
+    CATEGORIES,
+    classify,
+    classify_with_rules,
+    load_category_overrides,
+    load_rules_config,
+)
 from src.manifest import (
     build_manifest,
     is_manifest_name,
@@ -80,7 +86,8 @@ def is_organizer_log(name: str) -> bool:
 
 def collect_files(target_root: Path, recursive: bool,
                   extra_categories: set[str] | None = None,
-                  follow_symlinks: bool = False) -> list[Path]:
+                  follow_symlinks: bool = False,
+                  max_depth: int | None = None) -> list[Path]:
     """
     Gather the files to organize, in sorted order so runs are
     deterministic: the log lines and the summary come out the same
@@ -103,9 +110,14 @@ def collect_files(target_root: Path, recursive: bool,
     skip = set(CATEGORIES) | set(extra_categories or ())
     files: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(target_root):
+        depth = len(Path(dirpath).relative_to(target_root).parts)
+        if Path(dirpath) == target_root:
+            depth = 0
         dirnames[:] = [
             d for d in dirnames if d not in skip and not d.startswith(".")
         ]
+        if max_depth is not None and depth >= max_depth:
+            dirnames[:] = []
         for name in sorted(filenames):
             path = Path(dirpath) / name
             # Regular files only, matching non-recursive mode: a
@@ -150,7 +162,10 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              overrides: dict[str, str] | None = None,
              older_than: int | None = None, quiet: bool = False,
              rollback_on_error: bool = False,
-             follow_symlinks: bool = False) -> dict:
+             follow_symlinks: bool = False,
+             include: list[str] | None = None,
+             max_depth: int | None = None,
+             rules: dict | None = None) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -191,10 +206,17 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # Hidden files (dotfiles) are never moved: sorting .env or .bashrc
     # into Other would be a nasty surprise. The organizer's own log
     # files from earlier runs are skipped too.
+    extra_categories = set(overrides.values()) if overrides else set()
+    if rules:
+        extra_categories |= set(rules.get("extensions", {}).values())
+        extra_categories |= {
+            rule["category"] for rule in rules.get("name_rules", [])}
+        extra_categories |= {
+            rule["category"] for rule in rules.get("size_rules", [])}
     candidates = collect_files(
         target_root, recursive,
-        extra_categories=set(overrides.values()) if overrides else None,
-        follow_symlinks=follow_symlinks,
+        extra_categories=extra_categories or None,
+        follow_symlinks=follow_symlinks, max_depth=max_depth,
     )
     files = [
         f for f in candidates
@@ -204,6 +226,12 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
 
     # Excluded files stay exactly where they are: a temp file or a
     # work-in-progress draft should never be swept into a folder.
+    if include:
+        files = [
+            f for f in files
+            if any(fnmatch.fnmatch(f.name, pattern) for pattern in include)
+        ]
+
     patterns = exclude or []
     files = [
         f for f in files
@@ -238,7 +266,11 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     planned_destinations: set[Path] = set()
 
     for file_path in files:
-        category = classify(file_path, overrides)
+        if rules:
+            category = classify_with_rules(
+                file_path, rules, size_bytes=file_path.stat().st_size)
+        else:
+            category = classify(file_path, overrides)
         try:
             destination = move_file(
                 file_path, category, target_root, dry_run,
@@ -427,6 +459,17 @@ def main() -> None:
         "e.g. --exclude '*.tmp'. Repeatable."
     )
     parser.add_argument(
+        "--max-depth", type=int, default=None, metavar="N",
+        help="With --recursive, only descend N folder levels "
+        "below the target. 0 means top level only."
+    )
+    parser.add_argument(
+        "--include", action="append", default=None, metavar="PATTERN",
+        help="Only organize files matching this glob pattern, "
+        "e.g. --include '*.pdf'. Repeatable. Exclude patterns "
+        "still win over include patterns."
+    )
+    parser.add_argument(
         "--config", default=None, metavar="FILE",
         help="JSON file mapping extensions to categories, e.g. "
         '\'{".nef": "Images"}\'. These rules win over the built-in map.'
@@ -472,9 +515,11 @@ def main() -> None:
         return
 
     overrides = None
+    rules = None
     if args.config:
         try:
-            overrides = load_category_overrides(Path(args.config))
+            rules = load_rules_config(Path(args.config))
+            overrides = rules["extensions"] or None
         except (OSError, ValueError) as e:
             print(f"Error: {e}")
             sys.exit(1)
@@ -484,7 +529,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)

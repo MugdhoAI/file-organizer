@@ -217,3 +217,38 @@ class TestManifestValidation(unittest.TestCase):
             path = self._write(Path(tmp), [{"source": "a.jpg"}])
             with self.assertRaises(ValueError):
                 read_manifest(path)
+
+
+class TestIncludePatterns(unittest.TestCase):
+    def test_include_limits_which_files_are_organized(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "keep.pdf").write_text("x")
+            (root / "skip.jpg").write_text("x")
+            summary = organize(str(root), quiet=True, include=["*.pdf"])
+            self.assertEqual(summary["moved"], 1)
+            self.assertTrue((root / "skip.jpg").exists())
+
+    def test_exclude_wins_over_include(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "draft.pdf").write_text("x")
+            summary = organize(str(root), quiet=True,
+                               include=["*.pdf"], exclude=["draft*"])
+            self.assertEqual(summary["moved"], 0)
+
+
+class TestMaxDepth(unittest.TestCase):
+    def test_max_depth_limits_recursive_descent(self):
+        from main import collect_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "top.jpg").write_text("x")
+            (root / "a").mkdir(); (root / "a" / "one.jpg").write_text("x")
+            (root / "a" / "b").mkdir(); (root / "a" / "b" / "two.jpg").write_text("x")
+            names = {f.name for f in collect_files(root, True, max_depth=1)}
+            self.assertEqual(names, {"top.jpg", "one.jpg"})
+            names = {f.name for f in collect_files(root, True, max_depth=0)}
+            self.assertEqual(names, {"top.jpg"})

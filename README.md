@@ -22,7 +22,10 @@ $ python main.py --path ~/Downloads --dry-run
 - **Hidden files are left alone** dotfiles such as `.env` are never moved, so config files stay where they are
 - **Collision handling** renames a file if the destination filename already exists, such as `photo_1.jpg` or `photo_2.jpg`, instead of overwriting existing data
 - **Exclude patterns** leave files matching a glob, such as `*.tmp`, exactly where they are with `--exclude`
-- **Custom category rules** define your own extension to category mapping in a JSON file with `--config`, for example `{".nef": "Images"}`; your rules win over the built-in map
+- **Custom category rules** define your own rules in a JSON file with `--config`. The original flat shape maps extensions to categories, for example `{".nef": "Images"}`. The structured shape adds name rules (regex on the file name) and size rules (byte ranges, human sizes like `"100MB"` work too). See [examples/rules.json](examples/rules.json)
+- **Rule precedence** name rules win first, then size rules, then extension overrides, then the built-in map. Within one kind, earlier rules win
+- **Include patterns** only organize files matching a glob with `--include`; exclude patterns still win over include patterns
+- **Max depth** limit how deep a recursive run descends with `--max-depth`
 - **Older-than filter** only organizes files not modified recently with `--older-than 30` (or `--older-than 30d`), so files still being worked on stay where they are
 - **Quiet mode** logs to the run log file only, with no console output, using `--quiet`; handy for scheduled runs
 - **Undo** reverses runs from their JSON manifest with `--undo`, moving files back to their original locations under their original names, including files collected from subfolders by a recursive run. Repeated `--undo` walks back through earlier runs, one run at a time. Directories organized before manifests existed still undo from the run log
@@ -95,6 +98,21 @@ A config file maps extensions to category names, for example:
 ```json
 {".nef": "Images", ".blend": "Code"}
 ```
+
+Or use the structured shape for name and size rules:
+
+```json
+{
+  "extensions": {".nef": "Images"},
+  "name_rules": [{"pattern": "^invoice", "category": "Invoices"}],
+  "size_rules": [{"min_size": "100MB", "category": "Large Files"}]
+}
+```
+
+Precedence is name rules first, then size rules, then extension
+overrides, then the built-in map. A typo in a rule key or a bad
+regex is rejected with a clear error instead of silently doing
+nothing.
 
 ## Project Structure
 
