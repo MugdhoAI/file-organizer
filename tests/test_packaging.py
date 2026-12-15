@@ -45,3 +45,28 @@ class TestJsonOutput(unittest.TestCase):
             summary = json.loads(out.getvalue())
             self.assertEqual(summary["moved"], 1)
             self.assertEqual(summary["by_category"], {"Images": 1})
+
+
+class TestExitCodes(unittest.TestCase):
+    def test_partial_run_exits_with_code_2(self):
+        import sys
+        import tempfile
+        from unittest import mock
+
+        import main as organizer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "photo.jpg").write_text("image")
+            real_move = organizer.move_file
+
+            def flaky(*args, **kwargs):
+                raise PermissionError("denied")
+
+            with mock.patch.object(organizer, "move_file", flaky), \
+                    mock.patch.object(
+                        sys, "argv",
+                        ["main.py", "--path", tmp, "--quiet"]):
+                with self.assertRaises(SystemExit) as ctx:
+                    organizer.main()
+            self.assertEqual(ctx.exception.code, 2)
+            self.assertIsNotNone(real_move)

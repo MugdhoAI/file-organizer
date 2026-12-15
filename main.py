@@ -622,6 +622,8 @@ def main() -> None:
         sys.exit(1)
     if args.json:
         print(json.dumps(summary, indent=2, sort_keys=True))
+    if summary["partial"]:
+        sys.exit(2)
 
 
 if __name__ == "__main__":
