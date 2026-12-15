@@ -86,3 +86,17 @@ class TestDuplicatesSkip(unittest.TestCase):
             self.assertEqual(summary["moved"], 1)
             self.assertTrue((Path(tmp) / "Documents" / "a.txt").exists())
             self.assertTrue((Path(tmp) / "b.txt").exists())
+
+
+class TestDuplicatesQuarantine(unittest.TestCase):
+    def test_quarantine_sorts_later_copies_into_duplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "a.txt", "same content")
+            make_file(tmp, "b.txt", "same content")
+            summary = organize(tmp, quiet=True, duplicates="quarantine")
+            self.assertEqual(summary["moved"], 2)
+            self.assertTrue((Path(tmp) / "Documents" / "a.txt").exists())
+            self.assertTrue((Path(tmp) / "Duplicates" / "b.txt").exists())
+            again = organize(tmp, quiet=True, recursive=True,
+                             duplicates="quarantine")
+            self.assertEqual(again["moved"], 0)

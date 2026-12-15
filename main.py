@@ -213,6 +213,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # into Other would be a nasty surprise. The organizer's own log
     # files from earlier runs are skipped too.
     extra_categories = set(overrides.values()) if overrides else set()
+    if duplicates == "quarantine":
+        extra_categories.add("Duplicates")
     if rules:
         extra_categories |= set(rules.get("extensions", {}).values())
         extra_categories |= {
@@ -289,7 +291,11 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     planned_destinations: set[Path] = set()
 
     for file_path in files:
-        if by_date:
+        if duplicates == "quarantine" and (
+                file_path.relative_to(target_root).as_posix()
+                in {rel for group in duplicate_groups for rel in group[1:]}):
+            category = "Duplicates"
+        elif by_date:
             modified = datetime.fromtimestamp(file_path.stat().st_mtime)
             category = f"{modified:%Y}/{modified:%m}"
         elif rules:
