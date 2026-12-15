@@ -234,10 +234,36 @@ def load_rules_config(config_path: Path) -> dict:
             "category": _validate_category(
                 config_path, where, rule.get("category")),
         })
+    checked_size_rules = []
+    for index, rule in enumerate(size_rules):
+        where = f"size_rules[{index}]"
+        if not isinstance(rule, dict):
+            raise ValueError(f"{where} in {config_path} must be an object.")
+        checked = {"category": _validate_category(
+            config_path, where, rule.get("category"))}
+        for key in ("min_bytes", "max_bytes"):
+            value = rule.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError(
+                    f"{where} in {config_path}: {key} must be a "
+                    "non-negative whole number of bytes.")
+            checked[key] = value
+        if "min_bytes" not in checked and "max_bytes" not in checked:
+            raise ValueError(
+                f"{where} in {config_path} needs min_bytes, "
+                "max_bytes, or both.")
+        if ("min_bytes" in checked and "max_bytes" in checked
+                and checked["min_bytes"] > checked["max_bytes"]):
+            raise ValueError(
+                f"{where} in {config_path}: min_bytes is larger "
+                "than max_bytes, so the rule can never match.")
+        checked_size_rules.append(checked)
     return {
         "extensions": extensions,
         "name_rules": checked_name_rules,
-        "size_rules": size_rules,
+        "size_rules": checked_size_rules,
     }
 
 
@@ -250,4 +276,18 @@ def match_name_rules(file_path: Path, name_rules: list[dict]) -> str | None:
     for rule in name_rules:
         if re.search(rule["pattern"], file_path.name, re.IGNORECASE):
             return rule["category"]
+    return None
+
+
+def match_size_rules(size_bytes: int, size_rules: list[dict]) -> str | None:
+    """
+    Return the category of the first size rule whose byte range
+    contains size_bytes, or None. Bounds are inclusive.
+    """
+    for rule in size_rules:
+        if "min_bytes" in rule and size_bytes < rule["min_bytes"]:
+            continue
+        if "max_bytes" in rule and size_bytes > rule["max_bytes"]:
+            continue
+        return rule["category"]
     return None

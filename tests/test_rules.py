@@ -77,3 +77,26 @@ class TestNameRules(unittest.TestCase):
                 load_rules_config(write_config(Path(tmp), {
                     "name_rules": [{"pattern": "x",
                                     "category": "../Escaped"}]}))
+
+
+class TestSizeRules(unittest.TestCase):
+    def test_size_rule_bounds_are_inclusive(self):
+        from src.classifier import match_size_rules
+        rules = [{"min_bytes": 100, "max_bytes": 200, "category": "Medium"}]
+        self.assertEqual(match_size_rules(100, rules), "Medium")
+        self.assertEqual(match_size_rules(200, rules), "Medium")
+        self.assertIsNone(match_size_rules(99, rules))
+        self.assertIsNone(match_size_rules(201, rules))
+
+    def test_size_rule_without_bounds_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "needs min_bytes"):
+                load_rules_config(write_config(Path(tmp), {
+                    "size_rules": [{"category": "Anything"}]}))
+
+    def test_inverted_size_range_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "can never match"):
+                load_rules_config(write_config(Path(tmp), {
+                    "size_rules": [{"min_bytes": 200, "max_bytes": 100,
+                                    "category": "Never"}]}))
