@@ -1,5 +1,10 @@
 ![File Organizer: chaos in, order out](docs/assets/file-organizer-hero.svg?v=1)
 
+[![tests](https://github.com/MugdhoAI/file-organizer/actions/workflows/tests.yml/badge.svg)](https://github.com/MugdhoAI/file-organizer/actions/workflows/tests.yml)
+[![Python 3.10 to 3.13](https://img.shields.io/badge/python-3.10%20to%203.13-blue)](https://github.com/MugdhoAI/file-organizer/actions/workflows/tests.yml)
+[![Release v2.0.0](https://img.shields.io/badge/release-v2.0.0-gold)](https://github.com/MugdhoAI/file-organizer/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 # File Organizer
 
 A command line tool that automatically sorts files in a directory into category subfolders such as Images, Documents, Videos, Audio, Archives, and Code based on file extension. It is designed for cleaning up folders such as Downloads without manual sorting.
