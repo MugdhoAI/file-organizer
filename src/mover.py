@@ -45,7 +45,7 @@ def resolve_destination(dest_folder: Path, file_path: Path, taken=None) -> Path:
         counter += 1
 
 
-def move_file(file_path: Path, category: str, target_root: Path, dry_run: bool, taken=None) -> Path:
+def move_file(file_path: Path, category: str, target_root: Path, dry_run: bool, taken=None, copy: bool = False) -> Path:
     """
     Move a single file into its category folder.
 
@@ -71,13 +71,16 @@ def move_file(file_path: Path, category: str, target_root: Path, dry_run: bool, 
     """
     dest_folder = target_root / category
     if not dry_run:
-        dest_folder.mkdir(exist_ok=True)
+        dest_folder.mkdir(parents=True, exist_ok=True)
 
     destination = resolve_destination(dest_folder, file_path, taken)
     if taken is not None:
         taken.add(destination)
 
     if not dry_run:
-        shutil.move(str(file_path), str(destination))
+        if copy:
+            shutil.copy2(str(file_path), str(destination))
+        else:
+            shutil.move(str(file_path), str(destination))
 
     return destination

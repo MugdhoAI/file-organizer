@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import fnmatch
+import re
 import logging
 import os
 import shutil
@@ -37,6 +38,7 @@ from src.manifest import (
     read_manifest,
     write_manifest,
 )
+from src.duplicates import find_duplicates
 from src.mover import move_file, resolve_destination
 
 __version__ = "1.1.0"
@@ -115,6 +117,7 @@ def collect_files(target_root: Path, recursive: bool,
             depth = 0
         dirnames[:] = [
             d for d in dirnames if d not in skip and not d.startswith(".")
+            and not (depth == 0 and re.fullmatch(r"\d{4}", d))
         ]
         if max_depth is not None and depth >= max_depth:
             dirnames[:] = []
@@ -165,7 +168,9 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              follow_symlinks: bool = False,
              include: list[str] | None = None,
              max_depth: int | None = None,
-             rules: dict | None = None) -> dict:
+             rules: dict | None = None, by_date: bool = False,
+             duplicates: str = "off", copy: bool = False,
+             cleanup_empty: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -194,6 +199,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     Raises:
         NotADirectoryError: If target_path doesn't point to a real directory.
     """
+    if duplicates not in ("off", "report", "skip", "quarantine"):
+        raise ValueError(f"unknown duplicates mode: {duplicates!r}")
     target_root = Path(target_path).expanduser().resolve()
 
     if not target_root.is_dir():
@@ -207,6 +214,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # into Other would be a nasty surprise. The organizer's own log
     # files from earlier runs are skipped too.
     extra_categories = set(overrides.values()) if overrides else set()
+    if duplicates == "quarantine":
+        extra_categories.add("Duplicates")
     if rules:
         extra_categories |= set(rules.get("extensions", {}).values())
         extra_categories |= {
@@ -244,6 +253,22 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         cutoff = time.time() - older_than * 86400
         files = [f for f in files if f.stat().st_mtime <= cutoff]
 
+    duplicate_groups: list[list[str]] = []
+    if duplicates != "off":
+        for group in find_duplicates(files):
+            duplicate_groups.append([
+                f.relative_to(target_root).as_posix() for f in group
+            ])
+            logger.info(
+                "Duplicates: " + ", ".join(duplicate_groups[-1]))
+        if duplicates == "skip":
+            later_copies = {
+                rel for group in duplicate_groups for rel in group[1:]}
+            files = [
+                f for f in files
+                if f.relative_to(target_root).as_posix() not in later_copies
+            ]
+
     run_id = new_run_id()
     moves: list[dict] = []
     errors: list[dict] = []
@@ -251,7 +276,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if not files:
         logger.info("No files found to organize.")
         summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
-                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0}
+                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0,
+                   "duplicates": duplicate_groups, "removed_folders": 0}
         manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
         summary["manifest"] = write_manifest(target_root, manifest).name
         return summary
@@ -266,7 +292,14 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     planned_destinations: set[Path] = set()
 
     for file_path in files:
-        if rules:
+        if duplicates == "quarantine" and (
+                file_path.relative_to(target_root).as_posix()
+                in {rel for group in duplicate_groups for rel in group[1:]}):
+            category = "Duplicates"
+        elif by_date:
+            modified = datetime.fromtimestamp(file_path.stat().st_mtime)
+            category = f"{modified:%Y}/{modified:%m}"
+        elif rules:
             category = classify_with_rules(
                 file_path, rules, size_bytes=file_path.stat().st_size)
         else:
@@ -274,9 +307,9 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         try:
             destination = move_file(
                 file_path, category, target_root, dry_run,
-                taken=planned_destinations,
+                taken=planned_destinations, copy=copy,
             )
-            verb = "Would move" if dry_run else "Moved"
+            verb = ("Would copy" if copy else "Would move") if dry_run else ("Copied" if copy else "Moved")
             # Record the original path relative to the target root,
             # not just the bare name. Undo needs the folder a file
             # came from: two same-named files from different folders
@@ -292,7 +325,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
                 "source": source_rel,
                 "destination": destination.relative_to(target_root).as_posix(),
                 "category": category,
-                "action": "move",
+                "action": "copy" if copy else "move",
             })
             moved_count += 1
             by_category[category] = by_category.get(category, 0) + 1
@@ -316,10 +349,23 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if rollback_on_error and errors and moves and not dry_run:
         rolled_back, _ = _restore_moves(
             target_root,
-            [(m["source"], m["destination"]) for m in moves],
+            [(m["source"], m["destination"]) for m in moves
+             if m.get("action", "move") == "move"],
         )
         logger.warning(
             f"Rolled back {rolled_back} move(s) after partial failure.")
+    removed_folders = 0
+    if cleanup_empty and recursive and not dry_run and not copy:
+        for dirpath, dirnames, filenames in os.walk(
+                target_root, topdown=False):
+            folder = Path(dirpath)
+            if folder == target_root or folder.name.startswith("."):
+                continue
+            if not any(folder.iterdir()):
+                folder.rmdir()
+                removed_folders += 1
+        if removed_folders:
+            logger.info(f"Removed {removed_folders} empty folder(s).")
     summary = {
         "moved": moved_count,
         "skipped": skipped_count,
@@ -328,6 +374,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         "errors": errors,
         "partial": bool(errors),
         "rolled_back": rolled_back,
+        "duplicates": duplicate_groups,
+        "removed_folders": removed_folders,
     }
     manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
     summary["manifest"] = write_manifest(target_root, manifest).name
@@ -409,8 +457,18 @@ def undo_last_run(target_path: str) -> dict:
             moves = [
                 (move["source"], move["destination"])
                 for move in manifest["moves"]
+                if move.get("action", "move") == "move"
             ]
             undone_count, missing_count = _restore_moves(target_root, moves)
+            for move in manifest["moves"]:
+                if move.get("action") != "copy":
+                    continue
+                copied = target_root / move["destination"]
+                if copied.exists():
+                    copied.unlink()
+                    undone_count += 1
+                else:
+                    missing_count += 1
             manifest["status"] = "undone"
             manifest["undone_at"] = datetime.now().astimezone().isoformat()
             write_manifest(target_root, manifest)
@@ -496,6 +554,29 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--cleanup-empty", action="store_true",
+        help="With --recursive, remove folders left empty after "
+        "their files were organized. Never removes the target "
+        "folder itself or hidden folders."
+    )
+    parser.add_argument(
+        "--copy", action="store_true",
+        help="Copy files into category folders instead of moving "
+        "them. Undo removes the copies and leaves originals alone."
+    )
+    parser.add_argument(
+        "--duplicates", choices=["report", "skip", "quarantine"],
+        default="off", metavar="MODE",
+        help="Handle files with identical content. report only lists "
+        "them, skip leaves later copies in place, quarantine sorts "
+        "later copies into a Duplicates folder."
+    )
+    parser.add_argument(
+        "--by-date", action="store_true",
+        help="Sort into year/month folders by modification time, "
+        "for example 2026/12, instead of category folders."
+    )
+    parser.add_argument(
         "--undo", action="store_true",
         help="Reverse the most recent organize run in --path, using "
         "its log file. Moves files back to their original locations."
@@ -529,7 +610,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates, copy=args.copy, cleanup_empty=args.cleanup_empty)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
