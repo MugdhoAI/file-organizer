@@ -75,3 +75,14 @@ class TestDuplicatesReport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 organize(tmp, quiet=True, duplicates="delete")
+
+
+class TestDuplicatesSkip(unittest.TestCase):
+    def test_skip_leaves_later_copies_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "a.txt", "same content")
+            make_file(tmp, "b.txt", "same content")
+            summary = organize(tmp, quiet=True, duplicates="skip")
+            self.assertEqual(summary["moved"], 1)
+            self.assertTrue((Path(tmp) / "Documents" / "a.txt").exists())
+            self.assertTrue((Path(tmp) / "b.txt").exists())

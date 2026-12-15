@@ -258,6 +258,13 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             ])
             logger.info(
                 "Duplicates: " + ", ".join(duplicate_groups[-1]))
+        if duplicates == "skip":
+            later_copies = {
+                rel for group in duplicate_groups for rel in group[1:]}
+            files = [
+                f for f in files
+                if f.relative_to(target_root).as_posix() not in later_copies
+            ]
 
     run_id = new_run_id()
     moves: list[dict] = []
