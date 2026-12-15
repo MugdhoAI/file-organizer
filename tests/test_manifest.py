@@ -151,3 +151,24 @@ class TestPartialFailureReport(unittest.TestCase):
             manifest = read_manifest(root / summary["manifest"])
             self.assertEqual(manifest["status"], "partial")
             self.assertEqual(manifest["errors"], summary["errors"])
+
+
+class TestRollbackOnError(unittest.TestCase):
+    def test_rollback_restores_successful_moves_after_failure(self):
+        from unittest import mock
+        import main as organizer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "good.jpg").write_text("x")
+            (root / "bad.pdf").write_text("x")
+            real_move = organizer.move_file
+            def flaky(path, category, target, dry_run, taken=None):
+                if path.name == "bad.pdf":
+                    raise OSError("locked")
+                return real_move(path, category, target, dry_run, taken=taken)
+            with mock.patch.object(organizer, "move_file", flaky):
+                summary = organizer.organize(
+                    str(root), quiet=True, rollback_on_error=True)
+            self.assertEqual(summary["rolled_back"], 1)
+            self.assertTrue((root / "good.jpg").exists())
+            self.assertTrue((root / "bad.pdf").exists())

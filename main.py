@@ -144,7 +144,8 @@ def parse_older_than(value: str) -> int:
 def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              exclude: list[str] | None = None,
              overrides: dict[str, str] | None = None,
-             older_than: int | None = None, quiet: bool = False) -> dict:
+             older_than: int | None = None, quiet: bool = False,
+             rollback_on_error: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -216,7 +217,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if not files:
         logger.info("No files found to organize.")
         summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
-                   "by_category": {}, "errors": errors, "partial": False}
+                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0}
         manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
         summary["manifest"] = write_manifest(target_root, manifest).name
         return summary
@@ -273,6 +274,14 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             for category, count in sorted(by_category.items())
         )
         logger.info(f"By category: {breakdown}.")
+    rolled_back = 0
+    if rollback_on_error and errors and moves and not dry_run:
+        rolled_back, _ = _restore_moves(
+            target_root,
+            [(m["source"], m["destination"]) for m in moves],
+        )
+        logger.warning(
+            f"Rolled back {rolled_back} move(s) after partial failure.")
     summary = {
         "moved": moved_count,
         "skipped": skipped_count,
@@ -280,6 +289,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         "by_category": by_category,
         "errors": errors,
         "partial": bool(errors),
+        "rolled_back": rolled_back,
     }
     manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
     summary["manifest"] = write_manifest(target_root, manifest).name
@@ -427,6 +437,11 @@ def main() -> None:
         "Handy for scheduled runs."
     )
     parser.add_argument(
+        "--rollback-on-error", action="store_true",
+        help="If any file fails to move, move everything from this "
+        "run back to where it came from."
+    )
+    parser.add_argument(
         "--undo", action="store_true",
         help="Reverse the most recent organize run in --path, using "
         "its log file. Moves files back to their original locations."
@@ -456,7 +471,8 @@ def main() -> None:
     try:
         organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
                  exclude=args.exclude, overrides=overrides,
-                 older_than=args.older_than, quiet=args.quiet)
+                 older_than=args.older_than, quiet=args.quiet,
+                 rollback_on_error=args.rollback_on_error)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
