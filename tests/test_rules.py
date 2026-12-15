@@ -163,3 +163,22 @@ class TestExampleConfig(unittest.TestCase):
         self.assertEqual(rules["extensions"][".nef"], "Images")
         self.assertEqual(len(rules["name_rules"]), 2)
         self.assertEqual(rules["size_rules"][0]["category"], "Large Files")
+
+
+class TestHumanSizes(unittest.TestCase):
+    def test_parse_size_units(self):
+        from src.classifier import parse_size
+        self.assertEqual(parse_size(2048), 2048)
+        self.assertEqual(parse_size("512KB"), 512 * 1024)
+        self.assertEqual(parse_size("100 MB"), 100 * 1024 ** 2)
+        self.assertEqual(parse_size("1.5GB"), int(1.5 * 1024 ** 3))
+        with self.assertRaises(ValueError):
+            parse_size("lots")
+
+    def test_size_rule_accepts_human_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rules = load_rules_config(write_config(Path(tmp), {
+                "size_rules": [{"min_size": "100MB",
+                                "category": "Large Files"}]}))
+            self.assertEqual(
+                rules["size_rules"][0]["min_bytes"], 100 * 1024 ** 2)

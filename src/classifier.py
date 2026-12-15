@@ -131,6 +131,34 @@ def classify(file_path: Path, overrides: dict[str, str] | None = None) -> str:
     return CATEGORY_MAP.get(extension, FALLBACK_CATEGORY)
 
 
+SIZE_UNITS = {
+    "b": 1, "kb": 1024, "mb": 1024 ** 2,
+    "gb": 1024 ** 3, "tb": 1024 ** 4,
+}
+
+
+def parse_size(value) -> int:
+    """
+    Parse a byte count given as a number or a human string such
+    as "512KB", "100 MB", or "2GB". Units are binary, so 1KB is
+    1024 bytes, matching how file sizes are usually reported.
+    """
+    if isinstance(value, int) and not isinstance(value, bool):
+        if value < 0:
+            raise ValueError("size must not be negative")
+        return value
+    if isinstance(value, str):
+        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]{1,2})?\s*", value)
+        if match:
+            number = float(match.group(1))
+            unit = (match.group(2) or "b").lower()
+            if unit in SIZE_UNITS:
+                return int(number * SIZE_UNITS[unit])
+    raise ValueError(
+        f"invalid size {value!r} (expected bytes or a value "
+        'like "512KB" or "100MB")')
+
+
 def _validate_category(config_path: Path, where: str, category) -> str:
     if not isinstance(category, str) or not category.strip():
         raise ValueError(
@@ -241,15 +269,16 @@ def load_rules_config(config_path: Path) -> dict:
             raise ValueError(f"{where} in {config_path} must be an object.")
         checked = {"category": _validate_category(
             config_path, where, rule.get("category"))}
-        for key in ("min_bytes", "max_bytes"):
-            value = rule.get(key)
+        for key, alias in (("min_bytes", "min_size"),
+                           ("max_bytes", "max_size")):
+            value = rule.get(key, rule.get(alias))
             if value is None:
                 continue
-            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            try:
+                checked[key] = parse_size(value)
+            except ValueError as error:
                 raise ValueError(
-                    f"{where} in {config_path}: {key} must be a "
-                    "non-negative whole number of bytes.")
-            checked[key] = value
+                    f"{where} in {config_path}: {error}.")
         if "min_bytes" not in checked and "max_bytes" not in checked:
             raise ValueError(
                 f"{where} in {config_path} needs min_bytes, "
