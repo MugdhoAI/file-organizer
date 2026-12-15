@@ -136,3 +136,21 @@ class TestRulePrecedence(unittest.TestCase):
             summary = organize(str(root), quiet=True, rules=self.RULES)
             self.assertEqual(summary["by_category"],
                              {"Invoices": 1, "Large Files": 1})
+
+
+class TestRulesRecursiveSkip(unittest.TestCase):
+    def test_recursive_run_leaves_rule_folders_alone(self):
+        from main import organize
+        rules = {
+            "extensions": {},
+            "name_rules": [{"pattern": "^invoice", "category": "Invoices"}],
+            "size_rules": [],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "invoice_1.pdf").write_text("x")
+            organize(str(root), quiet=True, rules=rules)
+            summary = organize(str(root), quiet=True, recursive=True,
+                               rules=rules)
+            self.assertEqual(summary["moved"], 0)
+            self.assertTrue((root / "Invoices" / "invoice_1.pdf").exists())

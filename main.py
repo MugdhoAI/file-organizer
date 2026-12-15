@@ -206,9 +206,16 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # Hidden files (dotfiles) are never moved: sorting .env or .bashrc
     # into Other would be a nasty surprise. The organizer's own log
     # files from earlier runs are skipped too.
+    extra_categories = set(overrides.values()) if overrides else set()
+    if rules:
+        extra_categories |= set(rules.get("extensions", {}).values())
+        extra_categories |= {
+            rule["category"] for rule in rules.get("name_rules", [])}
+        extra_categories |= {
+            rule["category"] for rule in rules.get("size_rules", [])}
     candidates = collect_files(
         target_root, recursive,
-        extra_categories=set(overrides.values()) if overrides else None,
+        extra_categories=extra_categories or None,
         follow_symlinks=follow_symlinks, max_depth=max_depth,
     )
     files = [
@@ -508,9 +515,11 @@ def main() -> None:
         return
 
     overrides = None
+    rules = None
     if args.config:
         try:
-            overrides = load_category_overrides(Path(args.config))
+            rules = load_rules_config(Path(args.config))
+            overrides = rules["extensions"] or None
         except (OSError, ValueError) as e:
             print(f"Error: {e}")
             sys.exit(1)
@@ -520,7 +529,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
