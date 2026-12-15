@@ -279,7 +279,7 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 3, "skipped": 0, "dry_run": False,
                 "by_category": {"Images": 1, "Documents": 1, "Audio": 1},
-                "errors": [], "partial": False, "rolled_back": 0, "manifest": summary["manifest"],
+                "errors": [], "partial": False, "rolled_back": 0, "duplicates": [], "manifest": summary["manifest"],
             })
             self.assertTrue((root / "Images" / "photo.jpg").exists())
             self.assertTrue((root / "Documents" / "report.pdf").exists())
@@ -304,7 +304,7 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 1, "skipped": 0, "dry_run": True,
                 "by_category": {"Images": 1},
-                "errors": [], "partial": False, "rolled_back": 0, "manifest": summary["manifest"],
+                "errors": [], "partial": False, "rolled_back": 0, "duplicates": [], "manifest": summary["manifest"],
             })
             self.assertTrue((root / "photo.jpg").exists())
             self.assertFalse((root / "Images").exists())
@@ -314,7 +314,7 @@ class TestOrganize(unittest.TestCase):
             summary = organize(tmp)
             self.assertEqual(summary, {
                 "moved": 0, "skipped": 0, "dry_run": False,
-                "by_category": {}, "errors": [], "partial": False, "rolled_back": 0,
+                "by_category": {}, "errors": [], "partial": False, "rolled_back": 0, "duplicates": [],
                 "manifest": summary["manifest"],
             })
 

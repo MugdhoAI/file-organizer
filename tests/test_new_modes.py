@@ -59,3 +59,19 @@ class TestFindDuplicates(unittest.TestCase):
             make_file(tmp, "a.txt", "one")
             make_file(tmp, "b.txt", "two")
             self.assertEqual(find_duplicates(sorted(Path(tmp).glob("*.txt"))), [])
+
+
+class TestDuplicatesReport(unittest.TestCase):
+    def test_report_lists_groups_and_still_organizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "a.txt", "same content")
+            make_file(tmp, "b.txt", "same content")
+            make_file(tmp, "c.txt", "unique")
+            summary = organize(tmp, quiet=True, duplicates="report")
+            self.assertEqual(summary["duplicates"], [["a.txt", "b.txt"]])
+            self.assertEqual(summary["moved"], 3)
+
+    def test_unknown_mode_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                organize(tmp, quiet=True, duplicates="delete")

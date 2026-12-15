@@ -38,6 +38,7 @@ from src.manifest import (
     read_manifest,
     write_manifest,
 )
+from src.duplicates import find_duplicates
 from src.mover import move_file, resolve_destination
 
 __version__ = "1.1.0"
@@ -167,7 +168,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              follow_symlinks: bool = False,
              include: list[str] | None = None,
              max_depth: int | None = None,
-             rules: dict | None = None, by_date: bool = False) -> dict:
+             rules: dict | None = None, by_date: bool = False,
+             duplicates: str = "off") -> dict:
     """
     Run the organizer against a target directory.
 
@@ -196,6 +198,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     Raises:
         NotADirectoryError: If target_path doesn't point to a real directory.
     """
+    if duplicates not in ("off", "report", "skip", "quarantine"):
+        raise ValueError(f"unknown duplicates mode: {duplicates!r}")
     target_root = Path(target_path).expanduser().resolve()
 
     if not target_root.is_dir():
@@ -246,6 +250,15 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         cutoff = time.time() - older_than * 86400
         files = [f for f in files if f.stat().st_mtime <= cutoff]
 
+    duplicate_groups: list[list[str]] = []
+    if duplicates != "off":
+        for group in find_duplicates(files):
+            duplicate_groups.append([
+                f.relative_to(target_root).as_posix() for f in group
+            ])
+            logger.info(
+                "Duplicates: " + ", ".join(duplicate_groups[-1]))
+
     run_id = new_run_id()
     moves: list[dict] = []
     errors: list[dict] = []
@@ -253,7 +266,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if not files:
         logger.info("No files found to organize.")
         summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
-                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0}
+                   "by_category": {}, "errors": errors, "partial": False, "rolled_back": 0,
+                   "duplicates": duplicate_groups}
         manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
         summary["manifest"] = write_manifest(target_root, manifest).name
         return summary
@@ -333,6 +347,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         "errors": errors,
         "partial": bool(errors),
         "rolled_back": rolled_back,
+        "duplicates": duplicate_groups,
     }
     manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
     summary["manifest"] = write_manifest(target_root, manifest).name
@@ -501,6 +516,13 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--duplicates", choices=["report", "skip", "quarantine"],
+        default="off", metavar="MODE",
+        help="Handle files with identical content. report only lists "
+        "them, skip leaves later copies in place, quarantine sorts "
+        "later copies into a Duplicates folder."
+    )
+    parser.add_argument(
         "--by-date", action="store_true",
         help="Sort into year/month folders by modification time, "
         "for example 2026/12, instead of category folders."
@@ -539,7 +561,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
