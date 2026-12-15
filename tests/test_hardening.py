@@ -75,3 +75,35 @@ class TestManifestRoundTrip(unittest.TestCase):
             }))
             with self.assertRaises(ValueError):
                 read_manifest(path)
+
+
+class TestUndoAfterPartialFailure(unittest.TestCase):
+    def test_undo_restores_successful_moves_only(self):
+        from unittest import mock
+
+        import main as organizer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.jpg").write_text("a")
+            (root / "b.jpg").write_text("b")
+            real_move = organizer.move_file
+
+            def flaky(file_path, category, target, dry_run, taken=None,
+                      **kwargs):
+                if file_path.name == "b.jpg":
+                    raise PermissionError("denied")
+                return real_move(file_path, category, target, dry_run,
+                                 taken=taken, **kwargs)
+
+            with mock.patch.object(organizer, "move_file", flaky):
+                summary = organizer.organize(str(root), quiet=True)
+            self.assertTrue(summary["partial"])
+            self.assertTrue((root / "Images" / "a.jpg").exists())
+            self.assertTrue((root / "b.jpg").exists())
+
+            undone = organizer.undo_last_run(str(root))
+            self.assertEqual(undone["undone"], 1)
+            self.assertTrue((root / "a.jpg").exists())
+            self.assertTrue((root / "b.jpg").exists())
+            self.assertFalse((root / "Images" / "a.jpg").exists())
