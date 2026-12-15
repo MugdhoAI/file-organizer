@@ -753,7 +753,7 @@ class TestCollectFiles(unittest.TestCase):
             names = {f.name for f in collect_files(root, recursive=True)}
             self.assertEqual(names, {"top.jpg"})
 
-    def test_recursive_collects_symlink_to_real_file(self):
+    def test_recursive_skips_symlink_to_real_file_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = make_file(root / "elsewhere", "real.jpg")
@@ -761,7 +761,12 @@ class TestCollectFiles(unittest.TestCase):
             sub.mkdir()
             (sub / "link.jpg").symlink_to(target)
             names = {f.name for f in collect_files(root, recursive=True)}
-            self.assertEqual(names, {"real.jpg", "link.jpg"})
+            self.assertEqual(names, {"real.jpg"})
+            followed = {
+                f.name for f in collect_files(
+                    root, recursive=True, follow_symlinks=True)
+            }
+            self.assertEqual(followed, {"real.jpg", "link.jpg"})
 
     def test_recursive_files_come_back_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as tmp:

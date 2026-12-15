@@ -79,7 +79,8 @@ def is_organizer_log(name: str) -> bool:
 
 
 def collect_files(target_root: Path, recursive: bool,
-                  extra_categories: set[str] | None = None) -> list[Path]:
+                  extra_categories: set[str] | None = None,
+                  follow_symlinks: bool = False) -> list[Path]:
     """
     Gather the files to organize, in sorted order so runs are
     deterministic: the log lines and the summary come out the same
@@ -94,7 +95,10 @@ def collect_files(target_root: Path, recursive: bool,
     into a custom folder and rename them again on every run.
     """
     if not recursive:
-        return sorted(f for f in target_root.iterdir() if f.is_file())
+        return sorted(
+            f for f in target_root.iterdir()
+            if f.is_file() and (follow_symlinks or not f.is_symlink())
+        )
 
     skip = set(CATEGORIES) | set(extra_categories or ())
     files: list[Path] = []
@@ -107,7 +111,7 @@ def collect_files(target_root: Path, recursive: bool,
             # Regular files only, matching non-recursive mode: a
             # broken symlink or a fifo is not something to sort,
             # and moving one would be a surprise.
-            if path.is_file():
+            if path.is_file() and (follow_symlinks or not path.is_symlink()):
                 files.append(path)
     return sorted(files)
 
