@@ -7,7 +7,7 @@
 
 # File Organizer
 
-A command line tool that automatically sorts files in a directory into category subfolders such as Images, Documents, Videos, Audio, Archives, and Code based on file extension. It is designed for cleaning up folders such as Downloads without manual sorting.
+A command line tool that sorts a messy folder, such as Downloads, into category subfolders. Version 2.0.0 rebuilt the safety core: every run writes a JSON manifest, undo walks back through run history instead of parsing a human readable log, partial failures are reported by name, and nothing is ever deleted.
 
 ## Demo
 
@@ -23,32 +23,47 @@ $ python main.py --path ~/Downloads --dry-run
 
 ## Features
 
-- **Automatic classification** sorts files into Images, Documents, Videos, Audio, Archives, Code, and Other based on extension
-- **Dry run mode** previews exactly what will move before anything actually happens, using `--dry-run`
-- **Recursive mode** also organizes files in subdirectories with `--recursive`, while never descending into category folders or hidden folders
-- **Hidden files are left alone** dotfiles such as `.env` are never moved, so config files stay where they are
-- **Collision handling** renames a file if the destination filename already exists, such as `photo_1.jpg` or `photo_2.jpg`, instead of overwriting existing data
-- **Exclude patterns** leave files matching a glob, such as `*.tmp`, exactly where they are with `--exclude`
-- **Custom category rules** define your own rules in a JSON file with `--config`. The original flat shape maps extensions to categories, for example `{".nef": "Images"}`. The structured shape adds name rules (regex on the file name) and size rules (byte ranges, human sizes like `"100MB"` work too). See [examples/rules.json](examples/rules.json)
-- **Rule precedence** name rules win first, then size rules, then extension overrides, then the built-in map. Within one kind, earlier rules win
-- **Include patterns** only organize files matching a glob with `--include`; exclude patterns still win over include patterns
-- **Max depth** limit how deep a recursive run descends with `--max-depth`
-- **Older-than filter** only organizes files not modified recently with `--older-than 30` (or `--older-than 30d`), so files still being worked on stay where they are
-- **Quiet mode** logs to the run log file only, with no console output, using `--quiet`; handy for scheduled runs
-- **Undo** reverses runs from their JSON manifest with `--undo`, moving files back to their original locations under their original names, including files collected from subfolders by a recursive run. Repeated `--undo` walks back through earlier runs, one run at a time. Directories organized before manifests existed still undo from the run log
-- **Run manifest** every run writes an `organizer_<timestamp>_manifest.json` file recording each move, each per-file error, and the summary, so undo never has to parse the human readable log
-- **Partial failure report** if a file cannot be moved, the summary and manifest name it and the reason, and the run is marked partial instead of pretending everything worked
-- **Rollback on error** with `--rollback-on-error`, a partial run moves everything it already sorted back to where it came from
-- **Organize by date** sort into year/month folders by modification time with `--by-date`, for example `2026/12`. Recursive runs never descend into year folders
-- **Duplicate detection** files with identical content are found by SHA-256 hash. `--duplicates report` only lists the groups, `skip` leaves later copies in place, and `quarantine` sorts later copies into a `Duplicates` folder. Nothing is ever deleted
-- **Copy mode** copy files into category folders instead of moving them with `--copy`. Undo removes the copies and leaves the originals alone
-- **Empty folder cleanup** with `--recursive --cleanup-empty`, folders left empty after their files were organized are removed. The target folder and hidden folders are never removed
-- **Symlink policy** symlinked files are left alone by default; pass `--follow-symlinks` to organize them too
-- **Logging** writes a timestamped `.log` file into the target directory so every move can be reviewed later
-- **Run summary** `organize()` returns a dict with moved count, skipped count, dry run flag, and per-category counts under `by_category`, so scripts can check the result
-- **Deterministic order** files are processed in sorted order, so the log and the summary come out the same way every time for the same directory
-- **No external dependencies** uses only the Python standard library: `pathlib`, `shutil`, `argparse`, `hashlib`, and `logging`
-- **Installable command** `pip install .` provides the `file-organizer` command; `--json` output and documented exit codes make it script friendly
+### Sorting
+
+- **Automatic classification** into Images, Documents, Videos, Audio, Archives, Code, and Other, based on extension
+- **Organize by date** with `--by-date`, into year/month folders by modification time, for example `2026/12`
+- **Recursive mode** with `--recursive`, never descending into category, year, or hidden folders; `--max-depth` limits how deep it goes
+- **Copy mode** with `--copy` copies instead of moving; undo removes the copies and leaves originals alone
+- **Empty folder cleanup** with `--recursive --cleanup-empty`; the target and hidden folders are never removed
+- **Duplicate detection** by SHA-256 hash: `--duplicates report` lists groups, `skip` leaves later copies in place, `quarantine` sorts them into a `Duplicates` folder. Nothing is ever deleted
+
+### Safety and undo
+
+- **Dry run** with `--dry-run` previews exactly what will move before anything happens
+- **Run manifest**: every run writes `organizer_<timestamp>_manifest.json` recording each move, each per-file error, and the summary
+- **Multi level undo** with `--undo` reverses the most recent run from its manifest; run it again to reverse the run before that. Folders organized before manifests existed still undo from the run log
+- **Partial failure report**: a file that cannot be moved is named, with the reason, in the summary and manifest
+- **Rollback on error** with `--rollback-on-error` moves everything already sorted back if any file fails
+- **Collision handling** renames instead of overwriting, for example `photo_1.jpg`
+- **Hidden files and symlinks are left alone** by default; `--follow-symlinks` organizes symlinks too
+
+### Rules
+
+- **Custom category rules** from a JSON file with `--config`: extension mapping, name rules (regex), and size rules (human sizes like `"100MB"` work). See [examples/rules.json](examples/rules.json)
+- **Rule precedence**: name rules first, then size rules, then extension overrides, then the built-in map. Earlier rules win within one kind
+- **Include and exclude patterns** with `--include` and `--exclude` globs; exclude wins over include
+- **Older-than filter** with `--older-than 30` (or `30d`) leaves recently modified files where they are
+
+### Scripting
+
+- **Installable command**: `pip install .` provides `file-organizer`
+- **JSON output** with `--json`, plus documented exit codes, for scripts and scheduled jobs
+- **Quiet mode** with `--quiet` logs to the run log file only
+- **Deterministic order**: files are processed in sorted order, so logs and summaries are reproducible
+- **No external dependencies**: Python standard library only
+
+## Safety and undo
+
+Three promises hold on every run:
+
+1. **Nothing is deleted.** Duplicates are reported, skipped, or quarantined, never removed. Cleanup only removes folders left empty, never the target or hidden folders.
+2. **Dry-run first.** `--dry-run` shows the exact plan before a single file moves.
+3. **Every run can be reversed.** The JSON manifest is the source of truth for undo, run by run, including files collected from subfolders and copies made in copy mode.
 
 ## Tech Stack
 
@@ -167,16 +182,6 @@ Separating "decide what should happen" in `classifier.py` from "actually do it" 
 - [x] Optional recursive mode for subdirectories
 - [x] `--older-than` flag that only organizes files not modified recently
 
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
-
-## Author
-
-**Mugdho (All Asmaul Husnain)**
-
-[GitHub](https://github.com/MugdhoAI) | [LinkedIn](https://linkedin.com/in/mugdhoai)
-
 ## Scripting
 
 `--json` prints only the run summary as JSON, which makes the tool
@@ -192,3 +197,14 @@ Exit codes:
 - `1`: the run could not start, for example a bad path or config
 - `2`: the run finished but some files could not be moved. The
   summary and the run manifest name each failure and its reason
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+## Author
+
+**Mugdho (All Asmaul Husnain)**
+
+[GitHub](https://github.com/MugdhoAI) | [LinkedIn](https://linkedin.com/in/mugdhoai)
+
