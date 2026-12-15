@@ -40,3 +40,22 @@ class TestByDate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFindDuplicates(unittest.TestCase):
+    def test_groups_identical_content(self):
+        from src.duplicates import find_duplicates
+        with tempfile.TemporaryDirectory() as tmp:
+            a = make_file(tmp, "a.txt", "same content")
+            b = make_file(tmp, "sub/b.txt", "same content")
+            make_file(tmp, "c.txt", "different!")
+            make_file(tmp, "d.txt", "same contenX")
+            groups = find_duplicates(sorted(Path(tmp).rglob("*.txt")))
+            self.assertEqual(groups, [[a, b]])
+
+    def test_no_duplicates_returns_empty(self):
+        from src.duplicates import find_duplicates
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "a.txt", "one")
+            make_file(tmp, "b.txt", "two")
+            self.assertEqual(find_duplicates(sorted(Path(tmp).glob("*.txt"))), [])
