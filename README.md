@@ -40,11 +40,12 @@ $ python main.py --path ~/Downloads --dry-run
 - **Logging** writes a timestamped `.log` file into the target directory so every move can be reviewed later
 - **Run summary** `organize()` returns a dict with moved count, skipped count, dry run flag, and per-category counts under `by_category`, so scripts can check the result
 - **Deterministic order** files are processed in sorted order, so the log and the summary come out the same way every time for the same directory
-- **No external dependencies** uses only the Python standard library: `pathlib`, `shutil`, `argparse`, and `logging`
+- **No external dependencies** uses only the Python standard library: `pathlib`, `shutil`, `argparse`, `hashlib`, and `logging`
+- **Installable command** `pip install .` provides the `file-organizer` command; `--json` output and documented exit codes make it script friendly
 
 ## Tech Stack
 
-- Python 3.9+
+- Python 3.10+
 - `pathlib` for modern object oriented path handling
 - `shutil` for file move operations
 - `argparse` for CLI argument parsing
@@ -54,7 +55,7 @@ $ python main.py --path ~/Downloads --dry-run
 
 ### Prerequisites
 
-- Python 3.9 or higher. The project uses only the standard library, so no package installation is required.
+- Python 3.10 or higher. The project uses only the standard library at runtime.
 
 ### Installation
 
