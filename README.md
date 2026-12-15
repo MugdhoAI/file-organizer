@@ -32,6 +32,10 @@ $ python main.py --path ~/Downloads --dry-run
 - **Run manifest** every run writes an `organizer_<timestamp>_manifest.json` file recording each move, each per-file error, and the summary, so undo never has to parse the human readable log
 - **Partial failure report** if a file cannot be moved, the summary and manifest name it and the reason, and the run is marked partial instead of pretending everything worked
 - **Rollback on error** with `--rollback-on-error`, a partial run moves everything it already sorted back to where it came from
+- **Organize by date** sort into year/month folders by modification time with `--by-date`, for example `2026/12`. Recursive runs never descend into year folders
+- **Duplicate detection** files with identical content are found by SHA-256 hash. `--duplicates report` only lists the groups, `skip` leaves later copies in place, and `quarantine` sorts later copies into a `Duplicates` folder. Nothing is ever deleted
+- **Copy mode** copy files into category folders instead of moving them with `--copy`. Undo removes the copies and leaves the originals alone
+- **Empty folder cleanup** with `--recursive --cleanup-empty`, folders left empty after their files were organized are removed. The target folder and hidden folders are never removed
 - **Symlink policy** symlinked files are left alone by default; pass `--follow-symlinks` to organize them too
 - **Logging** writes a timestamped `.log` file into the target directory so every move can be reviewed later
 - **Run summary** `organize()` returns a dict with moved count, skipped count, dry run flag, and per-category counts under `by_category`, so scripts can check the result
