@@ -96,3 +96,34 @@ class TestUndoFromManifest(unittest.TestCase):
             self.assertEqual(summary["undone"], 1)
             self.assertTrue((root / "photo.jpg").exists())
             self.assertTrue(summary["manifest"].endswith("_manifest.json"))
+
+
+class TestMultiLevelUndo(unittest.TestCase):
+    def test_repeated_undo_walks_back_through_runs(self):
+        from main import organize, undo_last_run
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "one.jpg").write_text("1")
+            organize(str(root), quiet=True)
+            (root / "two.pdf").write_text("2")
+            organize(str(root), quiet=True)
+            first = undo_last_run(str(root))
+            self.assertEqual(first["undone"], 1)
+            self.assertTrue((root / "two.pdf").exists())
+            self.assertTrue((root / "Images" / "one.jpg").exists())
+            second = undo_last_run(str(root))
+            self.assertEqual(second["undone"], 1)
+            self.assertTrue((root / "one.jpg").exists())
+            third = undo_last_run(str(root))
+            self.assertEqual(third["undone"], 0)
+
+    def test_undone_manifest_records_status(self):
+        from main import organize, undo_last_run
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "one.jpg").write_text("1")
+            summary = organize(str(root), quiet=True)
+            undo_last_run(str(root))
+            manifest = read_manifest(root / summary["manifest"])
+            self.assertEqual(manifest["status"], "undone")
+            self.assertIn("undone_at", manifest)

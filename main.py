@@ -353,18 +353,23 @@ def undo_last_run(target_path: str) -> dict:
 
     manifests = list_manifests(target_root)
     if manifests:
-        manifest_path = manifests[-1]
-        manifest = read_manifest(manifest_path)
-        if manifest.get("dry_run"):
-            return {"undone": 0, "missing": 0, "log": manifest_path.name,
-                    "manifest": manifest_path.name}
-        moves = [
-            (move["source"], move["destination"])
-            for move in manifest["moves"]
-        ]
-        undone_count, missing_count = _restore_moves(target_root, moves)
-        return {"undone": undone_count, "missing": missing_count,
-                "log": manifest_path.name, "manifest": manifest_path.name}
+        for manifest_path in reversed(manifests):
+            manifest = read_manifest(manifest_path)
+            if manifest.get("dry_run") or manifest.get("status") == "undone":
+                continue
+            moves = [
+                (move["source"], move["destination"])
+                for move in manifest["moves"]
+            ]
+            undone_count, missing_count = _restore_moves(target_root, moves)
+            manifest["status"] = "undone"
+            manifest["undone_at"] = datetime.now().astimezone().isoformat()
+            write_manifest(target_root, manifest)
+            return {"undone": undone_count, "missing": missing_count,
+                    "log": manifest_path.name, "manifest": manifest_path.name}
+        newest = manifests[-1]
+        return {"undone": 0, "missing": 0, "log": newest.name,
+                "manifest": newest.name}
 
     logs = sorted(target_root.glob("organizer_*.log"))
     if not logs:
