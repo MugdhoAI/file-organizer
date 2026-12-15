@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" role="img" aria-label="File Organizer: scattered files flowing into organized folders">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0d1d42"/><stop offset="1" stop-color="#08122b"/>
+  </linearGradient>
+  <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.6" fill="#2a4070" opacity="0.55"/>
+  </pattern>
+</defs>
+<rect width="1600" height="520" fill="url(#bg)"/>
+<rect width="1600" height="520" fill="url(#dots)"/>
+
+  <text x="90" y="150" font-family="IBM Plex Serif, Georgia, serif" font-size="76" font-weight="bold" fill="#faf7f2">File Organizer</text>
+  <rect x="92" y="178" width="120" height="5" fill="#d9a514"/>
+  <text x="90" y="236" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="27" fill="#9fb0d0">Chaos in. Order out. Undo always.</text>
+<text x="90" y="318" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" fill="#9fb0d0">Every run writes a JSON manifest,</text>
+<text x="90" y="350" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" fill="#9fb0d0">so any run can be reversed, run by run.</text>
+<text x="90" y="445" font-family="IBM Plex Serif, Georgia, serif" font-size="40" font-weight="bold" fill="#d9a514">151</text>
+<text x="90" y="477" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="16" fill="#9fb0d0">tests passing</text>
+<text x="295" y="445" font-family="IBM Plex Serif, Georgia, serif" font-size="40" font-weight="bold" fill="#d9a514">v2.0.0</text>
+<text x="295" y="477" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="16" fill="#9fb0d0">manifest undo</text>
+<text x="500" y="445" font-family="IBM Plex Serif, Georgia, serif" font-size="40" font-weight="bold" fill="#d9a514">0</text>
+<text x="500" y="477" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="16" fill="#9fb0d0">dependencies</text>
+<path d="M925 110 C 1080 110, 1120 105, 1215 105" fill="none" stroke="#d9a514" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/><path d="M980 225 C 1080 225, 1120 215, 1215 215" fill="none" stroke="#d9a514" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/><path d="M915 345 C 1080 345, 1120 325, 1215 325" fill="none" stroke="#d9a514" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/><path d="M1030 135 C 1080 135, 1120 160, 1215 160" fill="none" stroke="#d9a514" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/><path d="M1045 370 C 1080 370, 1120 380, 1215 380" fill="none" stroke="#d9a514" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/>
+<g><g transform="translate(800,70) rotate(-9)">
+  <rect width="118" height="86" rx="10" fill="#13264f" stroke="#2a4070"/>
+  <path d="M92 0 h14 l12 12 v10 h-26 z" fill="#e0655a" opacity="0.85"/>
+  <rect x="14" y="18" width="66" height="8" rx="4" fill="#faf7f2" opacity="0.75"/>
+  <rect x="14" y="34" width="48" height="8" rx="4" fill="#9fb0d0" opacity="0.55"/>
+  <text x="14" y="72" font-family="DejaVu Sans Mono, monospace" font-size="19" font-weight="bold" fill="#e0655a">.pdf</text>
+  
+</g><g transform="translate(855,185) rotate(7)">
+  <rect width="118" height="86" rx="10" fill="#13264f" stroke="#2a4070"/>
+  <path d="M92 0 h14 l12 12 v10 h-26 z" fill="#5ab0e0" opacity="0.85"/>
+  <rect x="14" y="18" width="66" height="8" rx="4" fill="#faf7f2" opacity="0.75"/>
+  <rect x="14" y="34" width="48" height="8" rx="4" fill="#9fb0d0" opacity="0.55"/>
+  <text x="14" y="72" font-family="DejaVu Sans Mono, monospace" font-size="19" font-weight="bold" fill="#5ab0e0">.jpg</text>
+  
+</g><g transform="translate(790,305) rotate(-6)">
+  <rect width="118" height="86" rx="10" fill="#13264f" stroke="#2a4070"/>
+  <path d="M92 0 h14 l12 12 v10 h-26 z" fill="#7ac74f" opacity="0.85"/>
+  <rect x="14" y="18" width="66" height="8" rx="4" fill="#faf7f2" opacity="0.75"/>
+  <rect x="14" y="34" width="48" height="8" rx="4" fill="#9fb0d0" opacity="0.55"/>
+  <text x="14" y="72" font-family="DejaVu Sans Mono, monospace" font-size="19" font-weight="bold" fill="#7ac74f">.mp3</text>
+  
+</g><g transform="translate(905,95) rotate(11)">
+  <rect width="118" height="86" rx="10" fill="#13264f" stroke="#2a4070"/>
+  <path d="M92 0 h14 l12 12 v10 h-26 z" fill="#b48ce0" opacity="0.85"/>
+  <rect x="14" y="18" width="66" height="8" rx="4" fill="#faf7f2" opacity="0.75"/>
+  <rect x="14" y="34" width="48" height="8" rx="4" fill="#9fb0d0" opacity="0.55"/>
+  <text x="14" y="72" font-family="DejaVu Sans Mono, monospace" font-size="19" font-weight="bold" fill="#b48ce0">.zip</text>
+  
+</g><g transform="translate(920,330) rotate(5)">
+  <rect width="118" height="86" rx="10" fill="#13264f" stroke="#2a4070"/>
+  <path d="M92 0 h14 l12 12 v10 h-26 z" fill="#d9a514" opacity="0.85"/>
+  <rect x="14" y="18" width="66" height="8" rx="4" fill="#faf7f2" opacity="0.75"/>
+  <rect x="14" y="34" width="48" height="8" rx="4" fill="#9fb0d0" opacity="0.55"/>
+  <text x="14" y="72" font-family="DejaVu Sans Mono, monospace" font-size="19" font-weight="bold" fill="#d9a514">.py</text>
+  
+</g>
+<animateTransform attributeName="transform" type="translate" values="0 0; 0 -7; 0 0" dur="5s" repeatCount="indefinite"/>
+</g>
+<g transform="translate(1225,62)">
+  <path d="M0 14 a10 10 0 0 1 10-10 h62 l16 16 h152 a10 10 0 0 1 10 10 v52 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#13264f" stroke="#2a4070"/>
+  <path d="M0 34 h250 v48 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#182d5c"/>
+  <circle cx="30" cy="63" r="9" fill="#d9a514"/>
+  <text x="50" y="70" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#faf7f2">Documents</text>
+  <text x="232" y="70" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#9fb0d0">12</text>
+</g>
+<g transform="translate(1225,172)">
+  <path d="M0 14 a10 10 0 0 1 10-10 h62 l16 16 h152 a10 10 0 0 1 10 10 v52 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#13264f" stroke="#2a4070"/>
+  <path d="M0 34 h250 v48 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#182d5c"/>
+  <circle cx="30" cy="63" r="9" fill="#d9a514"/>
+  <text x="50" y="70" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#faf7f2">Images</text>
+  <text x="232" y="70" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#9fb0d0">48</text>
+</g>
+<g transform="translate(1225,282)">
+  <path d="M0 14 a10 10 0 0 1 10-10 h62 l16 16 h152 a10 10 0 0 1 10 10 v52 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#13264f" stroke="#2a4070"/>
+  <path d="M0 34 h250 v48 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#182d5c"/>
+  <circle cx="30" cy="63" r="9" fill="#d9a514"/>
+  <text x="50" y="70" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#faf7f2">Audio</text>
+  <text x="232" y="70" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#9fb0d0">9</text>
+</g>
+<g transform="translate(1225,392)">
+  <path d="M0 14 a10 10 0 0 1 10-10 h62 l16 16 h152 a10 10 0 0 1 10 10 v52 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#13264f" stroke="#2a4070"/>
+  <path d="M0 34 h250 v48 a10 10 0 0 1 -10 10 h-230 a10 10 0 0 1 -10-10 z" fill="#182d5c"/>
+  <circle cx="30" cy="63" r="9" fill="#d9a514"/>
+  <text x="50" y="70" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#faf7f2">Code</text>
+  <text x="232" y="70" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#9fb0d0">23</text>
+</g>
+</svg>

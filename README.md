@@ -1,3 +1,5 @@
+![File Organizer: chaos in, order out](docs/assets/file-organizer-hero.svg?v=1)
+
 # File Organizer
 
 A command line tool that automatically sorts files in a directory into category subfolders such as Images, Documents, Videos, Audio, Archives, and Code based on file extension. It is designed for cleaning up folders such as Downloads without manual sorting.
