@@ -279,6 +279,7 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 3, "skipped": 0, "dry_run": False,
                 "by_category": {"Images": 1, "Documents": 1, "Audio": 1},
+                "errors": [], "manifest": summary["manifest"],
             })
             self.assertTrue((root / "Images" / "photo.jpg").exists())
             self.assertTrue((root / "Documents" / "report.pdf").exists())
@@ -303,16 +304,19 @@ class TestOrganize(unittest.TestCase):
             self.assertEqual(summary, {
                 "moved": 1, "skipped": 0, "dry_run": True,
                 "by_category": {"Images": 1},
+                "errors": [], "manifest": summary["manifest"],
             })
             self.assertTrue((root / "photo.jpg").exists())
             self.assertFalse((root / "Images").exists())
 
     def test_empty_directory_returns_zero_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(
-                organize(tmp),
-                {"moved": 0, "skipped": 0, "dry_run": False, "by_category": {}},
-            )
+            summary = organize(tmp)
+            self.assertEqual(summary, {
+                "moved": 0, "skipped": 0, "dry_run": False,
+                "by_category": {}, "errors": [],
+                "manifest": summary["manifest"],
+            })
 
     def test_invalid_path_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -58,3 +58,26 @@ class TestManifest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestOrganizeWritesManifest(unittest.TestCase):
+    def test_live_run_writes_manifest_with_moves(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "photo.jpg").write_text("x")
+            summary = organize(str(root), quiet=True)
+            manifest = read_manifest(root / summary["manifest"])
+            self.assertEqual(manifest["moves"][0]["source"], "photo.jpg")
+            self.assertEqual(
+                manifest["moves"][0]["destination"], "Images/photo.jpg")
+            self.assertEqual(summary["errors"], [])
+
+    def test_manifest_files_are_not_organized_on_next_run(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "photo.jpg").write_text("x")
+            organize(str(root), quiet=True)
+            summary = organize(str(root), quiet=True)
+            self.assertEqual(summary["moved"], 0)

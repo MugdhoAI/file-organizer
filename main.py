@@ -23,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 from src.classifier import CATEGORIES, classify, load_category_overrides
+from src.manifest import build_manifest, is_manifest_name, new_run_id, write_manifest
 from src.mover import move_file, resolve_destination
 
 __version__ = "1.1.0"
@@ -184,6 +185,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     files = [
         f for f in candidates
         if not f.name.startswith(".") and not is_organizer_log(f.name)
+        and not is_manifest_name(f.name)
     ]
 
     # Excluded files stay exactly where they are: a temp file or a
@@ -200,9 +202,17 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         cutoff = time.time() - older_than * 86400
         files = [f for f in files if f.stat().st_mtime <= cutoff]
 
+    run_id = new_run_id()
+    moves: list[dict] = []
+    errors: list[dict] = []
+
     if not files:
         logger.info("No files found to organize.")
-        return {"moved": 0, "skipped": 0, "dry_run": dry_run, "by_category": {}}
+        summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
+                   "by_category": {}, "errors": errors}
+        manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
+        summary["manifest"] = write_manifest(target_root, manifest).name
+        return summary
 
     moved_count = 0
     skipped_count = 0
@@ -232,13 +242,21 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             except ValueError:
                 source_rel = file_path.name
             logger.info(f"{verb}: {source_rel} -> {category}/{destination.name}")
+            moves.append({
+                "source": source_rel,
+                "destination": destination.relative_to(target_root).as_posix(),
+                "category": category,
+                "action": "move",
+            })
             moved_count += 1
             by_category[category] = by_category.get(category, 0) + 1
         except PermissionError:
             logger.warning(f"Skipped (permission denied): {file_path.name}")
+            errors.append({"source": file_path.name, "error": "permission denied"})
             skipped_count += 1
         except OSError as e:
             logger.warning(f"Skipped ({e}): {file_path.name}")
+            errors.append({"source": file_path.name, "error": str(e)})
             skipped_count += 1
 
     logger.info(f"Done. {moved_count} file(s) organized, {skipped_count} skipped.")
@@ -248,12 +266,16 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
             for category, count in sorted(by_category.items())
         )
         logger.info(f"By category: {breakdown}.")
-    return {
+    summary = {
         "moved": moved_count,
         "skipped": skipped_count,
         "dry_run": dry_run,
         "by_category": by_category,
+        "errors": errors,
     }
+    manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
+    summary["manifest"] = write_manifest(target_root, manifest).name
+    return summary
 
 
 def parse_undo_moves(log_path: Path) -> list[tuple[str, str]]:
