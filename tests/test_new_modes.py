@@ -100,3 +100,18 @@ class TestDuplicatesQuarantine(unittest.TestCase):
             again = organize(tmp, quiet=True, recursive=True,
                              duplicates="quarantine")
             self.assertEqual(again["moved"], 0)
+
+
+class TestCopyMode(unittest.TestCase):
+    def test_copy_keeps_original_and_undo_removes_copy(self):
+        from main import undo_last_run
+        with tempfile.TemporaryDirectory() as tmp:
+            make_file(tmp, "photo.jpg", "image bytes")
+            summary = organize(tmp, quiet=True, copy=True)
+            self.assertEqual(summary["moved"], 1)
+            self.assertTrue((Path(tmp) / "photo.jpg").exists())
+            self.assertTrue((Path(tmp) / "Images" / "photo.jpg").exists())
+            undone = undo_last_run(tmp)
+            self.assertEqual(undone["undone"], 1)
+            self.assertTrue((Path(tmp) / "photo.jpg").exists())
+            self.assertFalse((Path(tmp) / "Images" / "photo.jpg").exists())

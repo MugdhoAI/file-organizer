@@ -138,7 +138,7 @@ class TestPartialFailureReport(unittest.TestCase):
             (root / "good.jpg").write_text("x")
             (root / "bad.pdf").write_text("x")
             real_move = organizer.move_file
-            def flaky(path, category, target, dry_run, taken=None):
+            def flaky(path, category, target, dry_run, taken=None, **kwargs):
                 if path.name == "bad.pdf":
                     raise PermissionError("locked")
                 return real_move(path, category, target, dry_run, taken=taken)
@@ -162,7 +162,7 @@ class TestRollbackOnError(unittest.TestCase):
             (root / "good.jpg").write_text("x")
             (root / "bad.pdf").write_text("x")
             real_move = organizer.move_file
-            def flaky(path, category, target, dry_run, taken=None):
+            def flaky(path, category, target, dry_run, taken=None, **kwargs):
                 if path.name == "bad.pdf":
                     raise OSError("locked")
                 return real_move(path, category, target, dry_run, taken=taken)

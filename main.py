@@ -169,7 +169,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              include: list[str] | None = None,
              max_depth: int | None = None,
              rules: dict | None = None, by_date: bool = False,
-             duplicates: str = "off") -> dict:
+             duplicates: str = "off", copy: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -306,9 +306,9 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         try:
             destination = move_file(
                 file_path, category, target_root, dry_run,
-                taken=planned_destinations,
+                taken=planned_destinations, copy=copy,
             )
-            verb = "Would move" if dry_run else "Moved"
+            verb = ("Would copy" if copy else "Would move") if dry_run else ("Copied" if copy else "Moved")
             # Record the original path relative to the target root,
             # not just the bare name. Undo needs the folder a file
             # came from: two same-named files from different folders
@@ -324,7 +324,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
                 "source": source_rel,
                 "destination": destination.relative_to(target_root).as_posix(),
                 "category": category,
-                "action": "move",
+                "action": "copy" if copy else "move",
             })
             moved_count += 1
             by_category[category] = by_category.get(category, 0) + 1
@@ -348,7 +348,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if rollback_on_error and errors and moves and not dry_run:
         rolled_back, _ = _restore_moves(
             target_root,
-            [(m["source"], m["destination"]) for m in moves],
+            [(m["source"], m["destination"]) for m in moves
+             if m.get("action", "move") == "move"],
         )
         logger.warning(
             f"Rolled back {rolled_back} move(s) after partial failure.")
@@ -442,8 +443,18 @@ def undo_last_run(target_path: str) -> dict:
             moves = [
                 (move["source"], move["destination"])
                 for move in manifest["moves"]
+                if move.get("action", "move") == "move"
             ]
             undone_count, missing_count = _restore_moves(target_root, moves)
+            for move in manifest["moves"]:
+                if move.get("action") != "copy":
+                    continue
+                copied = target_root / move["destination"]
+                if copied.exists():
+                    copied.unlink()
+                    undone_count += 1
+                else:
+                    missing_count += 1
             manifest["status"] = "undone"
             manifest["undone_at"] = datetime.now().astimezone().isoformat()
             write_manifest(target_root, manifest)
@@ -529,6 +540,11 @@ def main() -> None:
         "run back to where it came from."
     )
     parser.add_argument(
+        "--copy", action="store_true",
+        help="Copy files into category folders instead of moving "
+        "them. Undo removes the copies and leaves originals alone."
+    )
+    parser.add_argument(
         "--duplicates", choices=["report", "skip", "quarantine"],
         default="off", metavar="MODE",
         help="Handle files with identical content. report only lists "
@@ -574,7 +590,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates)
+                 follow_symlinks=args.follow_symlinks, include=args.include, max_depth=args.max_depth, rules=rules, by_date=args.by_date, duplicates=args.duplicates, copy=args.copy)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
