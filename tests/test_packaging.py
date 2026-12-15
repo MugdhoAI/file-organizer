@@ -70,3 +70,14 @@ class TestExitCodes(unittest.TestCase):
                     organizer.main()
             self.assertEqual(ctx.exception.code, 2)
             self.assertIsNotNone(real_move)
+
+
+class TestVersion(unittest.TestCase):
+    def test_version_matches_pyproject(self):
+        import main as organizer
+
+        text = (ROOT / "pyproject.toml").read_text()
+        declared = next(
+            line.split('"')[1] for line in text.splitlines()
+            if line.startswith("version ="))
+        self.assertEqual(organizer.__version__, declared)

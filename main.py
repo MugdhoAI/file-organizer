@@ -42,7 +42,12 @@ from src.manifest import (
 from src.duplicates import find_duplicates
 from src.mover import move_file, resolve_destination
 
-__version__ = "1.1.0"
+try:
+    from importlib.metadata import PackageNotFoundError, version
+
+    __version__ = version("file-organizer")
+except PackageNotFoundError:
+    __version__ = "1.1.0"
 
 
 def setup_logging(target_root: Path, quiet: bool = False) -> logging.Logger:
