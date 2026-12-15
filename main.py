@@ -150,7 +150,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              overrides: dict[str, str] | None = None,
              older_than: int | None = None, quiet: bool = False,
              rollback_on_error: bool = False,
-             follow_symlinks: bool = False) -> dict:
+             follow_symlinks: bool = False,
+             include: list[str] | None = None) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -204,6 +205,12 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
 
     # Excluded files stay exactly where they are: a temp file or a
     # work-in-progress draft should never be swept into a folder.
+    if include:
+        files = [
+            f for f in files
+            if any(fnmatch.fnmatch(f.name, pattern) for pattern in include)
+        ]
+
     patterns = exclude or []
     files = [
         f for f in files
@@ -427,6 +434,12 @@ def main() -> None:
         "e.g. --exclude '*.tmp'. Repeatable."
     )
     parser.add_argument(
+        "--include", action="append", default=None, metavar="PATTERN",
+        help="Only organize files matching this glob pattern, "
+        "e.g. --include '*.pdf'. Repeatable. Exclude patterns "
+        "still win over include patterns."
+    )
+    parser.add_argument(
         "--config", default=None, metavar="FILE",
         help="JSON file mapping extensions to categories, e.g. "
         '\'{".nef": "Images"}\'. These rules win over the built-in map.'
@@ -484,7 +497,7 @@ def main() -> None:
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
                  rollback_on_error=args.rollback_on_error,
-                 follow_symlinks=args.follow_symlinks)
+                 follow_symlinks=args.follow_symlinks, include=args.include)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)
