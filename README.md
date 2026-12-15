@@ -12,7 +12,7 @@ A command line tool that sorts a messy folder, such as Downloads, into category 
 ## Demo
 
 ```
-$ python main.py --path ~/Downloads --dry-run
+$ file-organizer --path ~/Downloads --dry-run
 08:19:04 | Starting organizer on /home/user/Downloads [DRY RUN]
 08:19:04 | Would move: report.pdf -> Documents/report.pdf
 08:19:04 | Would move: photo1.jpg -> Images/photo1.jpg
@@ -95,34 +95,49 @@ Running from the clone without installing also works: replace
 
 ```bash
 # Preview what would happen (recommended first run)
-python main.py --path ~/Downloads --dry-run
+file-organizer --path ~/Downloads --dry-run
 
 # Actually organize the directory
-python main.py --path ~/Downloads
+file-organizer --path ~/Downloads
 
 # Also organize files in subdirectories
-python main.py --path ~/Downloads --recursive
+file-organizer --path ~/Downloads --recursive
 
 # Leave temp files and drafts where they are
-python main.py --path ~/Downloads --exclude "*.tmp" --exclude "draft*"
+file-organizer --path ~/Downloads --exclude "*.tmp" --exclude "draft*"
 
 # Use your own category rules from a JSON file
-python main.py --path ~/Downloads --config rules.json
+file-organizer --path ~/Downloads --config rules.json
 
 # Only organize files not modified in the last 30 days
-python main.py --path ~/Downloads --older-than 30
+file-organizer --path ~/Downloads --older-than 30
 
 # Run silently: log to file only, nothing on the console
-python main.py --path ~/Downloads --quiet
+file-organizer --path ~/Downloads --quiet
 
 # Reverse the most recent run, using its manifest
-python main.py --path ~/Downloads --undo
+file-organizer --path ~/Downloads --undo
 
 # Undo again to reverse the run before that
-python main.py --path ~/Downloads --undo
+file-organizer --path ~/Downloads --undo
 
 # Roll everything back if any single file fails to move
-python main.py --path ~/Downloads --rollback-on-error
+file-organizer --path ~/Downloads --rollback-on-error
+
+# Sort into year/month folders instead of categories
+file-organizer --path ~/Downloads --by-date
+
+# Report duplicate files by content hash, delete nothing
+file-organizer --path ~/Downloads --duplicates report
+
+# Copy into category folders instead of moving
+file-organizer --path ~/Downloads --copy
+
+# Only PDFs, at most two folder levels deep
+file-organizer --path ~/Downloads --recursive --max-depth 2 --include "*.pdf"
+
+# Machine readable summary for scripts
+file-organizer --path ~/Downloads --json
 ```
 
 A config file maps extensions to category names, for example:
