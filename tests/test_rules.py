@@ -154,3 +154,12 @@ class TestRulesRecursiveSkip(unittest.TestCase):
                                rules=rules)
             self.assertEqual(summary["moved"], 0)
             self.assertTrue((root / "Invoices" / "invoice_1.pdf").exists())
+
+
+class TestExampleConfig(unittest.TestCase):
+    def test_shipped_example_config_loads(self):
+        example = Path(__file__).resolve().parent.parent / "examples" / "rules.json"
+        rules = load_rules_config(example)
+        self.assertEqual(rules["extensions"][".nef"], "Images")
+        self.assertEqual(len(rules["name_rules"]), 2)
+        self.assertEqual(rules["size_rules"][0]["category"], "Large Files")

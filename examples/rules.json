@@ -1,0 +1,13 @@
+{
+  "extensions": {
+    ".nef": "Images",
+    ".blend": "Code"
+  },
+  "name_rules": [
+    {"pattern": "^invoice", "category": "Invoices"},
+    {"pattern": "screenshot", "category": "Screenshots"}
+  ],
+  "size_rules": [
+    {"min_bytes": 104857600, "category": "Large Files"}
+  ]
+}
