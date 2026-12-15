@@ -700,6 +700,7 @@ class TestUndo(unittest.TestCase):
             summary = undo_last_run(str(root))
             self.assertEqual(summary, {
                 "undone": 0, "missing": 0, "log": summary["log"],
+                "manifest": summary["manifest"],
             })
             self.assertTrue((root / "photo.jpg").exists())
 

@@ -81,3 +81,18 @@ class TestOrganizeWritesManifest(unittest.TestCase):
             organize(str(root), quiet=True)
             summary = organize(str(root), quiet=True)
             self.assertEqual(summary["moved"], 0)
+
+
+class TestUndoFromManifest(unittest.TestCase):
+    def test_undo_uses_manifest_not_log_text(self):
+        from main import organize, undo_last_run
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "photo.jpg").write_text("x")
+            organize(str(root), quiet=True)
+            for log in root.glob("organizer_*.log"):
+                log.write_text("corrupted log with no move lines\n")
+            summary = undo_last_run(str(root))
+            self.assertEqual(summary["undone"], 1)
+            self.assertTrue((root / "photo.jpg").exists())
+            self.assertTrue(summary["manifest"].endswith("_manifest.json"))
