@@ -29,7 +29,7 @@ class TestManifest(unittest.TestCase):
             loaded = read_manifest(path)
             self.assertEqual(loaded["moves"], manifest["moves"])
             self.assertEqual(loaded["errors"], manifest["errors"])
-            self.assertEqual(loaded["status"], "completed")
+            self.assertEqual(loaded["status"], "partial")
 
     def test_dry_run_manifest_is_marked_dry_run(self):
         manifest = build_manifest("x", Path("/tmp"), True, [], [], {})
@@ -127,3 +127,27 @@ class TestMultiLevelUndo(unittest.TestCase):
             manifest = read_manifest(root / summary["manifest"])
             self.assertEqual(manifest["status"], "undone")
             self.assertIn("undone_at", manifest)
+
+
+class TestPartialFailureReport(unittest.TestCase):
+    def test_failed_move_is_reported_per_file(self):
+        from unittest import mock
+        import main as organizer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "good.jpg").write_text("x")
+            (root / "bad.pdf").write_text("x")
+            real_move = organizer.move_file
+            def flaky(path, category, target, dry_run, taken=None):
+                if path.name == "bad.pdf":
+                    raise PermissionError("locked")
+                return real_move(path, category, target, dry_run, taken=taken)
+            with mock.patch.object(organizer, "move_file", flaky):
+                summary = organizer.organize(str(root), quiet=True)
+            self.assertTrue(summary["partial"])
+            self.assertEqual(summary["moved"], 1)
+            self.assertEqual(summary["errors"],
+                             [{"source": "bad.pdf", "error": "permission denied"}])
+            manifest = read_manifest(root / summary["manifest"])
+            self.assertEqual(manifest["status"], "partial")
+            self.assertEqual(manifest["errors"], summary["errors"])

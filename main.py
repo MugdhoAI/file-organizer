@@ -216,7 +216,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     if not files:
         logger.info("No files found to organize.")
         summary = {"moved": 0, "skipped": 0, "dry_run": dry_run,
-                   "by_category": {}, "errors": errors}
+                   "by_category": {}, "errors": errors, "partial": False}
         manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
         summary["manifest"] = write_manifest(target_root, manifest).name
         return summary
@@ -279,6 +279,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
         "dry_run": dry_run,
         "by_category": by_category,
         "errors": errors,
+        "partial": bool(errors),
     }
     manifest = build_manifest(run_id, target_root, dry_run, moves, errors, summary)
     summary["manifest"] = write_manifest(target_root, manifest).name
