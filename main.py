@@ -149,7 +149,8 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              exclude: list[str] | None = None,
              overrides: dict[str, str] | None = None,
              older_than: int | None = None, quiet: bool = False,
-             rollback_on_error: bool = False) -> dict:
+             rollback_on_error: bool = False,
+             follow_symlinks: bool = False) -> dict:
     """
     Run the organizer against a target directory.
 
@@ -193,6 +194,7 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     candidates = collect_files(
         target_root, recursive,
         extra_categories=set(overrides.values()) if overrides else None,
+        follow_symlinks=follow_symlinks,
     )
     files = [
         f for f in candidates
@@ -441,6 +443,11 @@ def main() -> None:
         "Handy for scheduled runs."
     )
     parser.add_argument(
+        "--follow-symlinks", action="store_true",
+        help="Organize symlinked files too. By default symlinks "
+        "are left where they are."
+    )
+    parser.add_argument(
         "--rollback-on-error", action="store_true",
         help="If any file fails to move, move everything from this "
         "run back to where it came from."
@@ -476,7 +483,8 @@ def main() -> None:
         organize(args.path, dry_run=args.dry_run, recursive=args.recursive,
                  exclude=args.exclude, overrides=overrides,
                  older_than=args.older_than, quiet=args.quiet,
-                 rollback_on_error=args.rollback_on_error)
+                 rollback_on_error=args.rollback_on_error,
+                 follow_symlinks=args.follow_symlinks)
     except NotADirectoryError as e:
         print(f"Error: {e}")
         sys.exit(1)

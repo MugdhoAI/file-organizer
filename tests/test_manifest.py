@@ -172,3 +172,20 @@ class TestRollbackOnError(unittest.TestCase):
             self.assertEqual(summary["rolled_back"], 1)
             self.assertTrue((root / "good.jpg").exists())
             self.assertTrue((root / "bad.pdf").exists())
+
+
+class TestFollowSymlinksFlag(unittest.TestCase):
+    def test_symlink_left_alone_by_default_and_moved_when_followed(self):
+        from main import organize
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "elsewhere" / "real.jpg"
+            target.parent.mkdir()
+            target.write_text("x")
+            (root / "link.jpg").symlink_to(target)
+            summary = organize(str(root), quiet=True)
+            self.assertEqual(summary["moved"], 0)
+            self.assertTrue((root / "link.jpg").is_symlink())
+            summary = organize(str(root), quiet=True, follow_symlinks=True)
+            self.assertEqual(summary["moved"], 1)
+            self.assertTrue((root / "Images" / "link.jpg").exists())
