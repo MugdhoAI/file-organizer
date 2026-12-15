@@ -165,26 +165,37 @@ nothing.
 
 ```
 file-organizer/
-├── main.py              # CLI entry point, argument parsing, logging setup
+├── main.py                  # CLI entry point, argument parsing, logging setup
+├── pyproject.toml           # Packaging, console script, version
 ├── src/
-│   ├── classifier.py    # Decides which category a file belongs to
-│   └── mover.py         # Handles file moves and collision handling
+│   ├── classifier.py        # Decides which category a file belongs to
+│   ├── mover.py             # File moves and collision handling
+│   ├── manifest.py          # Run manifests and multi level undo
+│   └── duplicates.py        # SHA-256 duplicate detection
 ├── tests/
-│   └── test_main.py     # Unit tests for classification and collision logic
-└── .gitignore
+│   ├── test_main.py         # Classification, moves, recursive, undo
+│   ├── test_manifest.py     # Manifest writing and undo history
+│   ├── test_rules.py        # Name, size, and extension rules
+│   ├── test_new_modes.py    # By-date, duplicates, copy mode
+│   ├── test_packaging.py    # Version and console script
+│   └── test_hardening.py    # Collisions, manifest round trip, rollback
+├── examples/rules.json      # Example structured rules file
+├── docs/                    # Hero asset and release notes
+└── .github/workflows/       # CI on Python 3.10 to 3.13
 ```
 
 ## Running Tests
 
 ```bash
-python -m unittest discover tests
+python -m unittest discover -s tests
 ```
 
-The suite covers classification (including new extensions and case
-insensitivity), collision numbering, live and dry run moves, hidden
-file skipping, recursive mode, repeated runs in one process, sorted
-run order, exclude patterns, custom category rules from a JSON config,
-undo from the run log, and per-category summary counts.
+151 tests cover classification, collision numbering, dry and live
+runs, hidden file and symlink policy, recursive mode and max depth,
+include and exclude patterns, custom rules and precedence, manifest
+writing and multi level undo, partial failure and rollback, by-date
+sorting, duplicate detection, copy mode, empty folder cleanup, JSON
+output, exit codes, and packaging.
 
 ## What I Learned
 
