@@ -275,7 +275,16 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # is given: a file still being worked on should not be swept away.
     if older_than is not None:
         cutoff = time.time() - older_than * 86400
-        files = [f for f in files if f.stat().st_mtime <= cutoff]
+        def is_old_enough(path: Path) -> bool:
+            try:
+                return path.stat().st_mtime <= cutoff
+            except OSError:
+                # Vanished between listing and filtering: keep it
+                # in the list so the move loop records the error
+                # by name instead of silently dropping it.
+                return True
+
+        files = [f for f in files if is_old_enough(f)]
 
     duplicate_groups: list[list[str]] = []
     if duplicates != "off":
@@ -314,21 +323,26 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     # alone would reveal them, but a dry run moves nothing, so without
     # this set two same-named files would be planned onto one path.
     planned_destinations: set[Path] = set()
+    quarantined = {
+        rel for group in duplicate_groups for rel in group[1:]
+    } if duplicates == "quarantine" else set()
 
     for file_path in files:
-        if duplicates == "quarantine" and (
-                file_path.relative_to(target_root).as_posix()
-                in {rel for group in duplicate_groups for rel in group[1:]}):
-            category = "Duplicates"
-        elif by_date:
-            modified = datetime.fromtimestamp(file_path.stat().st_mtime)
-            category = f"{modified:%Y}/{modified:%m}"
-        elif rules:
-            category = classify_with_rules(
-                file_path, rules, size_bytes=file_path.stat().st_size)
-        else:
-            category = classify(file_path, overrides)
         try:
+            # Classification stats the file in by-date and rules
+            # modes. Keep it inside the try so a file deleted or
+            # made unreadable mid-run is one skipped error in the
+            # summary, not a crash that loses the whole run.
+            if file_path.relative_to(target_root).as_posix() in quarantined:
+                category = "Duplicates"
+            elif by_date:
+                modified = datetime.fromtimestamp(file_path.stat().st_mtime)
+                category = f"{modified:%Y}/{modified:%m}"
+            elif rules:
+                category = classify_with_rules(
+                    file_path, rules, size_bytes=file_path.stat().st_size)
+            else:
+                category = classify(file_path, overrides)
             destination = move_file(
                 file_path, category, target_root, dry_run,
                 taken=planned_destinations, copy=copy,

@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from main import organize, parse_max_depth
@@ -62,6 +63,20 @@ class TestArgumentValidation(unittest.TestCase):
         for bad in ("-1", "deep", "1.5"):
             with self.assertRaises(Exception, msg=bad):
                 parse_max_depth(bad)
+
+
+class TestVanishedFile(unittest.TestCase):
+    def test_missing_file_is_skipped_not_fatal_in_by_date_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real.jpg"
+            real.write_text("x")
+            ghost = Path(tmp) / "ghost.jpg"
+            with mock.patch("main.collect_files",
+                            return_value=[ghost, real]):
+                summary = organize(tmp, by_date=True, quiet=True)
+            self.assertEqual(summary["moved"], 1)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertTrue(summary["partial"])
 
 
 if __name__ == "__main__":
