@@ -101,5 +101,19 @@ class TestDuplicatesHardening(unittest.TestCase):
             self.assertEqual(groups, [[real, twin]])
 
 
+class TestAtomicManifest(unittest.TestCase):
+    def test_write_leaves_no_temp_file_and_round_trips(self):
+        from src.manifest import build_manifest, read_manifest, write_manifest
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = build_manifest("20270101_000800_000001", root,
+                                      False, [], [], {})
+            path = write_manifest(root, manifest)
+            self.assertTrue(path.exists())
+            self.assertEqual(list(root.glob(".*.tmp")), [])
+            self.assertEqual(read_manifest(path)["run_id"],
+                             "20270101_000800_000001")
+
+
 if __name__ == "__main__":
     unittest.main()

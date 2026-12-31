@@ -8,6 +8,7 @@ meant to be a data format.
 """
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,8 +41,18 @@ def build_manifest(run_id: str, root: Path, dry_run: bool,
 
 
 def write_manifest(root: Path, manifest: dict) -> Path:
+    """Write a manifest atomically.
+
+    The JSON goes to a hidden temp file in the same folder first,
+    then os.replace swaps it into place. A crash mid-write can
+    leave the temp file behind, never a half-written manifest
+    that undo would fail to parse. The temp name starts with a
+    dot so the organizer never tries to sort it.
+    """
     path = root / manifest_name(manifest["run_id"])
-    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    temp = root / f".{path.name}.tmp"
+    temp.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, path)
     return path
 
 
