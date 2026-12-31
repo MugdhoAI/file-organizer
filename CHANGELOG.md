@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 - 2027-01-01
+
+### Added
+
+- Compound extension handling: `.tar.gz` and friends classify by
+  longest suffix, and a config override for `.tar.gz` no longer
+  captures plain `.gz` files.
+- More recognized formats: `.azw3`, `.mts`, `.wma`, `.deb`,
+  `.msi`, `.apk`, `.cbz`, `.lua`, `.kts`, and others.
+
+### Fixed
+
+- Negative `--older-than` and `--max-depth` values are rejected
+  before anything moves.
+- A file that vanishes mid-run is recorded as one skipped error
+  instead of crashing the run, in every mode.
+- Duplicate detection ignores empty files and unreadable files
+  instead of reporting placeholders or crashing.
+- Run manifests are written atomically, so a crash mid-write
+  cannot leave a half-written manifest that undo cannot parse.
+- A bare `.` extension in a config file is rejected.
+
 ## 2.0.0 - 2026-12-15
 
 ### Added
