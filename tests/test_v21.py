@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from main import organize, parse_max_depth
 from src.classifier import classify, load_category_overrides
 
 
@@ -39,6 +40,28 @@ class TestMoreExtensions(unittest.TestCase):
         }
         for name, category in expected.items():
             self.assertEqual(classify(Path(name)), category, name)
+
+
+class TestArgumentValidation(unittest.TestCase):
+    def test_negative_older_than_rejected_before_any_move(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "photo.jpg"
+            target.write_text("x")
+            with self.assertRaises(ValueError):
+                organize(tmp, older_than=-1, quiet=True)
+            self.assertTrue(target.exists())
+
+    def test_negative_max_depth_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                organize(tmp, recursive=True, max_depth=-1, quiet=True)
+
+    def test_parse_max_depth(self):
+        self.assertEqual(parse_max_depth("0"), 0)
+        self.assertEqual(parse_max_depth("3"), 3)
+        for bad in ("-1", "deep", "1.5"):
+            with self.assertRaises(Exception, msg=bad):
+                parse_max_depth(bad)
 
 
 if __name__ == "__main__":

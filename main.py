@@ -166,6 +166,20 @@ def parse_older_than(value: str) -> int:
     return days
 
 
+def parse_max_depth(value: str) -> int:
+    """Argparse type for --max-depth: a non-negative whole number."""
+    try:
+        depth = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid max-depth value: {value!r} "
+            "(expected a whole number, e.g. 0, 1, or 2)"
+        )
+    if depth < 0:
+        raise argparse.ArgumentTypeError("max-depth must be zero or more")
+    return depth
+
+
 def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
              exclude: list[str] | None = None,
              overrides: dict[str, str] | None = None,
@@ -207,6 +221,10 @@ def organize(target_path: str, dry_run: bool = False, recursive: bool = False,
     """
     if duplicates not in ("off", "report", "skip", "quarantine"):
         raise ValueError(f"unknown duplicates mode: {duplicates!r}")
+    if older_than is not None and older_than < 0:
+        raise ValueError("older_than must be zero or more days")
+    if max_depth is not None and max_depth < 0:
+        raise ValueError("max_depth must be zero or more")
     target_root = Path(target_path).expanduser().resolve()
 
     if not target_root.is_dir():
@@ -523,7 +541,7 @@ def main() -> None:
         "e.g. --exclude '*.tmp'. Repeatable."
     )
     parser.add_argument(
-        "--max-depth", type=int, default=None, metavar="N",
+        "--max-depth", type=parse_max_depth, default=None, metavar="N",
         help="With --recursive, only descend N folder levels "
         "below the target. 0 means top level only."
     )
