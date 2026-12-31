@@ -1,0 +1,33 @@
+"""Tests for the v2.1 improvements."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.classifier import classify, load_category_overrides
+
+
+class TestCompoundExtensions(unittest.TestCase):
+    def test_tarball_variants_are_archives(self):
+        for name in ("a.tar.gz", "a.tar.bz2", "a.tar.xz", "a.tar.zst"):
+            self.assertEqual(classify(Path(name)), "Archives", name)
+
+    def test_compound_override_wins_over_single_suffix(self):
+        overrides = {".tar.gz": "Backups", ".gz": "Archives"}
+        self.assertEqual(classify(Path("a.tar.gz"), overrides), "Backups")
+
+    def test_compound_override_does_not_capture_plain_gzip(self):
+        overrides = {".tar.gz": "Backups"}
+        self.assertEqual(classify(Path("a.gz"), overrides), "Archives")
+
+    def test_bare_dot_extension_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "rules.json"
+            config.write_text(json.dumps({".": "Other"}))
+            with self.assertRaises(ValueError):
+                load_category_overrides(config)
+
+
+if __name__ == "__main__":
+    unittest.main()

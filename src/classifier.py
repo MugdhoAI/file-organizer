@@ -53,6 +53,16 @@ CATEGORY_MAP: dict[str, str] = {
     ".ipynb": "Code", ".swift": "Code", ".kt": "Code",
 }
 
+# Compound extensions whose meaning is more than the final suffix.
+# A plain ".gz" is already an archive, but a user override for
+# ".tar.gz" should not also capture every other gzip file, so the
+# longest matching suffix wins in classify().
+COMPOUND_CATEGORY_MAP: dict[str, str] = {
+    ".tar.gz": "Archives", ".tar.bz2": "Archives",
+    ".tar.xz": "Archives", ".tar.zst": "Archives",
+    ".tar.lz4": "Archives",
+}
+
 FALLBACK_CATEGORY = "Other"
 
 # Every category folder the organizer can create. Used to keep the
@@ -87,7 +97,10 @@ def load_category_overrides(config_path: Path) -> dict[str, str]:
         )
     overrides: dict[str, str] = {}
     for extension, category in data.items():
-        if not isinstance(extension, str) or not extension.startswith("."):
+        if (not isinstance(extension, str) or len(extension) < 2
+                or not extension.startswith(".")
+                or "/" in extension or "\\" in extension
+                or any(char.isspace() for char in extension)):
             raise ValueError(
                 f"Bad extension in {config_path}: {extension!r} "
                 "(extensions must start with a dot)."
@@ -123,11 +136,20 @@ def classify(file_path: Path, overrides: dict[str, str] | None = None) -> str:
         extension isn't in CATEGORY_MAP fall back to "Other" rather
         than being skipped, so nothing is ever left unaccounted for.
     """
-    extension = file_path.suffix.lower()
+    suffixes = [suffix.lower() for suffix in file_path.suffixes]
+    candidates = [
+        "".join(suffixes[index:]) for index in range(len(suffixes))
+    ]
     if overrides:
-        category = overrides.get(extension)
+        for candidate in candidates:
+            category = overrides.get(candidate)
+            if category is not None:
+                return category
+    for candidate in candidates:
+        category = COMPOUND_CATEGORY_MAP.get(candidate)
         if category is not None:
             return category
+    extension = suffixes[-1] if suffixes else ""
     return CATEGORY_MAP.get(extension, FALLBACK_CATEGORY)
 
 
@@ -228,7 +250,9 @@ def load_rules_config(config_path: Path) -> dict:
         )
     extensions: dict[str, str] = {}
     for extension, category in extensions_data.items():
-        if not extension.startswith("."):
+        if (len(extension) < 2 or not extension.startswith(".")
+                    or "/" in extension or "\\" in extension
+                    or any(char.isspace() for char in extension)):
             raise ValueError(
                 f"Bad extension in {config_path}: {extension!r} "
                 "(extensions must start with a dot)."
