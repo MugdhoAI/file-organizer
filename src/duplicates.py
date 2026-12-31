@@ -24,10 +24,22 @@ def find_duplicates(files: list[Path]) -> list[list[Path]]:
 
     Groups and the files inside them are sorted, so reports are
     deterministic for the same input.
+
+    Empty files are ignored: every zero byte file hashes the same,
+    but two empty placeholders are not duplicates worth reporting
+    or quarantining. Files that vanish or cannot be read are
+    skipped here and surface as per-file errors when the move
+    loop reaches them.
     """
     by_size: dict[int, list[Path]] = {}
     for path in files:
-        by_size.setdefault(path.stat().st_size, []).append(path)
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size == 0:
+            continue
+        by_size.setdefault(size, []).append(path)
 
     groups: list[list[Path]] = []
     for same_size in by_size.values():
@@ -35,7 +47,11 @@ def find_duplicates(files: list[Path]) -> list[list[Path]]:
             continue
         by_hash: dict[str, list[Path]] = {}
         for path in same_size:
-            by_hash.setdefault(file_hash(path), []).append(path)
+            try:
+                digest = file_hash(path)
+            except OSError:
+                continue
+            by_hash.setdefault(digest, []).append(path)
         for group in by_hash.values():
             if len(group) > 1:
                 groups.append(sorted(group))

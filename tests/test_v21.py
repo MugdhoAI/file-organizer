@@ -79,5 +79,27 @@ class TestVanishedFile(unittest.TestCase):
             self.assertTrue(summary["partial"])
 
 
+class TestDuplicatesHardening(unittest.TestCase):
+    def test_empty_files_are_not_duplicates(self):
+        from src.duplicates import find_duplicates
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name in ("a.txt", "b.txt"):
+                path = Path(tmp) / name
+                path.write_bytes(b"")
+                paths.append(path)
+            self.assertEqual(find_duplicates(paths), [])
+
+    def test_missing_file_does_not_crash_detection(self):
+        from src.duplicates import find_duplicates
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real.txt"
+            real.write_text("same")
+            twin = Path(tmp) / "twin.txt"
+            twin.write_text("same")
+            groups = find_duplicates([real, twin, Path(tmp) / "gone.txt"])
+            self.assertEqual(groups, [[real, twin]])
+
+
 if __name__ == "__main__":
     unittest.main()
