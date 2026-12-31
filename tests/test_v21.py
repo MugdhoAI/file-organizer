@@ -29,5 +29,17 @@ class TestCompoundExtensions(unittest.TestCase):
                 load_category_overrides(config)
 
 
+class TestMoreExtensions(unittest.TestCase):
+    def test_common_download_formats(self):
+        expected = {
+            "book.azw3": "Documents", "clip.mts": "Videos",
+            "song.wma": "Audio", "app.deb": "Archives",
+            "setup.msi": "Archives", "script.lua": "Code",
+            "build.kts": "Code", "comic.cbz": "Archives",
+        }
+        for name, category in expected.items():
+            self.assertEqual(classify(Path(name)), category, name)
+
+
 if __name__ == "__main__":
     unittest.main()

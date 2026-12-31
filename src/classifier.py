@@ -28,21 +28,26 @@ CATEGORY_MAP: dict[str, str] = {
     ".csv": "Documents", ".pptx": "Documents",
     ".xls": "Documents", ".ppt": "Documents", ".odt": "Documents",
     ".ods": "Documents", ".odp": "Documents", ".epub": "Documents",
-    ".mobi": "Documents", ".rtf": "Documents",
+    ".mobi": "Documents", ".rtf": "Documents", ".azw3": "Documents",
+    ".tex": "Documents", ".pages": "Documents", ".numbers": "Documents",
     # Videos
     ".mp4": "Videos", ".mov": "Videos", ".avi": "Videos", ".mkv": "Videos",
     ".webm": "Videos", ".mpg": "Videos", ".mpeg": "Videos",
     ".wmv": "Videos", ".flv": "Videos", ".m4v": "Videos",
-    ".3gp": "Videos",
+    ".3gp": "Videos", ".mts": "Videos", ".m2ts": "Videos",
+    ".ogv": "Videos",
     # Audio
     ".mp3": "Audio", ".wav": "Audio", ".flac": "Audio",
     ".ogg": "Audio", ".opus": "Audio", ".m4a": "Audio", ".aac": "Audio",
-    ".aiff": "Audio", ".m4b": "Audio",
+    ".aiff": "Audio", ".m4b": "Audio", ".wma": "Audio",
+    ".mid": "Audio", ".midi": "Audio", ".amr": "Audio",
     # Archives
     ".zip": "Archives", ".rar": "Archives", ".7z": "Archives", ".tar": "Archives",
     ".gz": "Archives", ".xz": "Archives", ".bz2": "Archives",
     ".dmg": "Archives", ".iso": "Archives", ".zst": "Archives",
-    ".tgz": "Archives",
+    ".tgz": "Archives", ".cbz": "Archives", ".cbr": "Archives",
+    ".deb": "Archives", ".rpm": "Archives", ".msi": "Archives",
+    ".apk": "Archives", ".exe": "Archives", ".pkg": "Archives",
     # Code
     ".py": "Code", ".js": "Code", ".html": "Code", ".css": "Code",
     ".json": "Code", ".java": "Code", ".cpp": "Code",
@@ -51,6 +56,8 @@ CATEGORY_MAP: dict[str, str] = {
     ".rb": "Code", ".php": "Code", ".sql": "Code", ".yaml": "Code",
     ".yml": "Code", ".toml": "Code", ".sh": "Code", ".xml": "Code",
     ".ipynb": "Code", ".swift": "Code", ".kt": "Code",
+    ".kts": "Code", ".scala": "Code", ".lua": "Code", ".pl": "Code",
+    ".ps1": "Code", ".bat": "Code",
 }
 
 # Compound extensions whose meaning is more than the final suffix.
